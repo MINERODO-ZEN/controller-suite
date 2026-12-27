@@ -18,7 +18,6 @@ Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](do
 - Windows, 64-bit Garry's Mod
 - [Advanced Toolgun [Hotbar]](https://steamcommunity.com/sharedfiles/filedetails/?id=2806571951) for the tool list
 - Audio haptics: a DualSense connected by USB, or software that emulates a wired one, such as DSX
-- Steam Input turned off for Garry's Mod to use DualSense features
 
 On multiplayer servers, the addon has to be installed on the server too.
 
