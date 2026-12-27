@@ -194,7 +194,8 @@ function ConSuite.UpdateCursor( state, inMenu )
     lastTime = now
 
     local pad = ConSuite.GetPad()
-    if not inMenu or not pad then
+    -- The settings menu reads the pad itself.
+    if not inMenu or not pad or ConSuite.SettingsOpen() and not gui.IsGameUIVisible() then
         if active then releaseMouse() end
         active = false
         return

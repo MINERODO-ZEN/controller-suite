@@ -92,6 +92,13 @@ function ConSuite.ApplyPreset( id )
     return false
 end
 
+function ConSuite.PresetActive( preset )
+    for _, button in ipairs( ConSuite.Buttons ) do
+        if button.tap:GetString() ~= presetAction( preset, "tap", button.id ) or button.hold:GetString() ~= presetAction( preset, "hold", button.id ) then return false end
+    end
+    return true
+end
+
 concommand.Add( "consuite_preset", function( _, _, args )
     if ConSuite.ApplyPreset( args[1] ) then return end
     print( "Presets:" )
@@ -100,57 +107,6 @@ end )
 
 hook.Add( "PopulateToolMenu", "ConSuite.Settings", function()
     spawnmenu.AddToolMenuOption( "Utilities", "User", "ConSuite", "Controller Suite", "", "", function( panel )
-        panel:Help( ConSuite.StatusText() )
-
-        panel:CheckBox( "Enabled", "consuite_enabled" )
-        panel:NumSlider( "Horizontal look speed", "consuite_sens_x", 10, 720, 0 )
-        panel:NumSlider( "Vertical look speed", "consuite_sens_y", 10, 720, 0 )
-        panel:NumSlider( "Look curve", "consuite_look_curve", 1, 4, 2 )
-        panel:NumSlider( "Movement curve", "consuite_move_curve", 1, 4, 2 )
-        panel:NumSlider( "Left stick deadzone", "consuite_deadzone_left", 0, 0.9, 2 )
-        panel:NumSlider( "Right stick deadzone", "consuite_deadzone_right", 0, 0.9, 2 )
-        panel:CheckBox( "Invert vertical look", "consuite_invert_y" )
-        panel:CheckBox( "Toggle sprint", "consuite_toggle_sprint" )
-        panel:CheckBox( "Toggle crouch", "consuite_toggle_duck" )
-        panel:CheckBox( "Toggle secondary attack", "consuite_toggle_aim" )
-
-        panel:NumSlider( "Hold time", "consuite_hold_time", 0.1, 1, 2 )
-        panel:NumSlider( "Menu cursor speed, stick", "consuite_cursor_speed", 0.1, 5, 2 )
-        panel:NumSlider( "Menu cursor speed, touchpad", "consuite_touch_speed", 0.1, 5, 2 )
-
-        panel:NumSlider( "Physgun rotation speed", "consuite_rotate_speed", 10, 720, 0 )
-        panel:NumSlider( "Physgun distance speed", "consuite_prop_distance_speed", 1, 60, 0 )
-
-        local feedback = panel:ComboBox( "Feedback", "consuite_feedback" )
-        feedback:SetSortItems( false )
-        feedback:AddChoice( "Off", "0" )
-        feedback:AddChoice( "Rumble", "1" )
-        feedback:AddChoice( "Audio haptics (DualSense, wired)", "2" )
-        local status = panel:Help( "" )
-        function status:Think()
-            local text = ConSuite.HapticsStatus() or ""
-            if text ~= self:GetText() then self:SetText( text ) end
-        end
-        panel:NumSlider( "Rumble strength", "consuite_rumble", 0, 1, 2 )
-        panel:NumSlider( "Trigger resistance (DualSense)", "consuite_triggers", 0, 1, 2 )
-        panel:NumSlider( "Haptics volume", "consuite_haptic_volume", 0, 1, 2 )
-        panel:NumSlider( "Haptics reload volume", "consuite_haptic_reload", 0, 1, 2 )
-        panel:NumSlider( "Haptics low-pass, Hz", "consuite_haptic_lowpass", 60, 400, 0 )
-
-        if not ConSuite.HasToolList() then
-            panel:Help( "The tool list needs Advanced Toolgun [Hotbar], Workshop ID 2806571951." )
-        end
-
-        panel:Help( "Button preset" )
-        for _, preset in ipairs( ConSuite.Presets ) do panel:Button( preset.name, "consuite_preset", preset.id ) end
-
-        for _, kind in ipairs( { "tap", "hold" } ) do
-            panel:Help( kind == "tap" and "Press" or "Hold" )
-            for _, button in ipairs( ConSuite.Buttons ) do
-                local combo = panel:ComboBox( button.name, button[kind]:GetName() )
-                combo:SetSortItems( false )
-                for _, action in ipairs( ConSuite.ActionList ) do combo:AddChoice( action.name, action.id ) end
-            end
-        end
+        panel:Button( "Open settings", "consuite_settings" )
     end )
 end )

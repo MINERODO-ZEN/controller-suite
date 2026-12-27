@@ -10,6 +10,7 @@ Background and measurements: [findings.md](findings.md).
 | Weapon wheel, menu cursor, D-pad navigation | Done |
 | Physgun and toolgun controls | Done |
 | Controller spawn menu | Props, entities, weapons, NPCs, vehicles |
+| Settings menu | General, buttons and presets, DualSense. 3D model of the pad with the selected button highlighted |
 | Rumble | HL2 weapons, explosions, energy balls, gravity gun |
 | DualSense audio haptics over USB | Same events as rumble, plus reloads |
 | DualSense adaptive triggers | HL2 weapons |

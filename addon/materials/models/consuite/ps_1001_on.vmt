@@ -1,0 +1,9 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/consuite/ps_1001_on"
+	"$bumpmap" "models/consuite/ps_1001_n"
+	"$phong" "1"
+	"$phongexponent" "20"
+	"$phongboost" "1.5"
+	"$phongfresnelranges" "[0.3 0.6 1]"
+}

@@ -90,6 +90,7 @@ ConSuite.ActionList = {
     end },
     menuAction( "spawnmenu_stock", "Spawn menu (stock)", "menu", function() return g_SpawnMenu end ),
     menuAction( "contextmenu", "Context menu", "menu_context", function() return g_ContextMenu end ),
+    { id = "settings", name = "Controller settings", menu = true, run = function() ConSuite.OpenSettings() end },
     { id = "pause", name = "Pause menu", menu = true, run = function() ConSuite.TogglePause() end },
     { id = "scoreboard", name = "Scoreboard", command = "+showscores", lasting = true },
     { id = "undo", name = "Undo", command = "gmod_undo" },

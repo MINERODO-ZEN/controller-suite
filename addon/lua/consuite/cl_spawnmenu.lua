@@ -3,26 +3,17 @@
 -- LB/RB tabs, LT/RT categories, D-pad or left stick moves the selection, right stick moves it fast.
 -- A spawns and closes, X spawns and stays, B closes.
 
-local STICK_THRESHOLD = 0.5
-local REPEAT_DELAY = 0.3
-local REPEAT_SLOW, REPEAT_FAST, REPEAT_RAMP = 0.12, 0.035, 1.2 -- seconds between steps, and until they are fastest
 local FAST_ROWS = 22              -- rows per second at full right stick
 local PREVIEW_DELAY = 0.15        -- seconds a selection rests before its model loads
 local ICONS_PER_FRAME = 2
 local FLASH_TIME = 0.25
-local RADIUS = 8
 
-local COLOR_DIM = Color( 0, 0, 0, 70 )
-local COLOR_PANE = Color( 18, 21, 25, 190 )
-local COLOR_TILE = Color( 40, 46, 54, 190 )
-local COLOR_TILE_SELECTED = Color( 54, 72, 94 ) -- solid: the outline is a larger box behind it
-local COLOR_ACCENT = Color( 43, 102, 168 )
-local COLOR_ACCENT_WEAK = Color( 43, 102, 168, 110 )
-local COLOR_OUTLINE = Color( 100, 170, 245 )
-local COLOR_TEXT = Color( 240, 242, 245 )
-local COLOR_TEXT_WEAK = Color( 178, 186, 197 )
-local COLOR_BAR = Color( 255, 255, 255, 60 )
-local COLOR_SCROLL = Color( 255, 255, 255, 130 )
+local style = ConSuite.Style
+local px = style.px
+local RADIUS = style.RADIUS
+local COLOR_PANE, COLOR_TILE, COLOR_TILE_SELECTED = style.PANE, style.TILE, style.TILE_SELECTED
+local COLOR_ACCENT, COLOR_ACCENT_WEAK, COLOR_OUTLINE = style.ACCENT, style.ACCENT_WEAK, style.OUTLINE
+local COLOR_TEXT, COLOR_TEXT_WEAK, COLOR_BAR = style.TEXT, style.TEXT_WEAK, style.BAR
 
 local bits = ConSuite.ButtonBits
 local root
@@ -32,7 +23,6 @@ local categories, category = {}, 1
 local index = 1
 local inCategories = false
 local previous, ignored = 0, 0
-local heldDirection, heldSince, repeatAt = nil, 0, 0
 local fast = 0
 local selectedAt = 0
 local flashAt = 0
@@ -67,33 +57,14 @@ local function drawIcon( item, x, y, side )
         surface.SetDrawColor( 255, 255, 255 )
         surface.DrawTexturedRect( x, y, side, side )
     elseif material == false then
-        draw.SimpleText( "?", "ConSuiteSpawnTitle", x + side / 2, y + side / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
+        draw.SimpleText( "?", "ConSuiteTitle", x + side / 2, y + side / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
     end
 end
 
--- Text ------------------------------------------------------------------------------------------------------------
-
-local shortened = {}              -- [font .. width .. text] = text that fits
-local function fit( text, font, width )
-    local key = font .. width .. text
-    if shortened[key] then return shortened[key] end
-    surface.SetFont( font )
-    local result = text
-    if surface.GetTextSize( text ) > width then
-        local length = utf8.len( text ) or #text
-        repeat
-            length = length - 1
-            result = utf8.sub( text, 1, length ) .. "..."
-        until length <= 1 or surface.GetTextSize( result ) <= width
-    end
-    shortened[key] = result
-    return result
-end
+-- Layout ---------------------------------------------------------------------------------------------------------
 
 local function layout()
     local w, h = ScrW(), ScrH()
-    local function px( value ) return math.Round( value * h / 1080 ) end
-    size.px = px
     size.margin = px( 48 )
     size.gap = px( 16 )
     size.top = size.margin + px( 56 ) + size.gap
@@ -110,11 +81,7 @@ local function layout()
     size.icon = size.tile - size.label - px( 8 )
     size.row = size.tile + size.space
     size.categoryRow = px( 44 )
-
-    for name, font in pairs( { ConSuiteSpawn = { 22, 500 }, ConSuiteSpawnSmall = { 18, 400 }, ConSuiteSpawnTitle = { 30, 600 } } ) do
-        surface.CreateFont( name, { font = "Roboto", size = px( font[1] ), weight = font[2], extended = true } )
-    end
-    shortened = {}
+    style.Prepare()
 end
 
 -- Selection -------------------------------------------------------------------------------------------------------
@@ -191,25 +158,6 @@ end
 
 -- Panels ----------------------------------------------------------------------------------------------------------
 
-local function approach( from, to )
-    if not from or math.abs( from - to ) < 1 then return to end
-    return Lerp( 1 - math.exp( -RealFrameTime() * 18 ), from, to )
-end
-
--- The offset that keeps a row near the middle, with whole rows at the top except at the end of the list.
-local function scrollTo( row, height, h, total )
-    local wanted = math.Round( row + 0.5 - h / 2 / height ) * height
-    return math.Clamp( wanted, 0, math.max( total - h, 0 ) )
-end
-
--- Drawn in the gap to the right of `x`.
-local function drawBar( x, h, offset, total )
-    if total <= h then return end
-    local half = math.max( math.Round( size.px( 6 ) / 2 ), 2 )
-    local length = math.Round( math.max( h * h / total, size.px( 30 ) ) )
-    draw.RoundedBox( half, x + math.Round( size.gap / 2 ) - half, math.Round( ( h - length ) * offset / ( total - h ) ), half * 2, length, COLOR_SCROLL )
-end
-
 local function buildCategories( parent )
     local panel = vgui.Create( "Panel", parent )
     panel:SetPos( size.margin, size.top )
@@ -219,17 +167,17 @@ local function buildCategories( parent )
         draw.RoundedBox( RADIUS, 0, 0, w, h, COLOR_PANE )
         local row = size.categoryRow
         local total = #categories * row
-        self.offset = approach( self.offset, scrollTo( category - 1, row, h, total ) )
+        self.offset = style.Approach( self.offset, style.ScrollTo( category - 1, row, h, total ) )
         for i = math.max( 1, math.floor( self.offset / row ) + 1 ), math.min( #categories, math.ceil( ( self.offset + h ) / row ) ) do
             local entry, y = categories[i], math.Round( ( i - 1 ) * row - self.offset )
             if i == category then draw.RoundedBox( RADIUS, 0, y, w, row, inCategories and COLOR_ACCENT or COLOR_ACCENT_WEAK ) end
             local color = #entry.items > 0 and ( i == category and COLOR_TEXT or COLOR_TEXT_WEAK ) or COLOR_BAR
-            local x = size.px( 16 ) + entry.depth * size.px( 16 )
+            local x = px( 16 ) + entry.depth * px( 16 )
             local count = #entry.items > 0 and tostring( #entry.items ) or ""
-            draw.SimpleText( count, "ConSuiteSpawnSmall", w - size.px( 18 ), y + row / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER )
-            draw.SimpleText( fit( entry.name, "ConSuiteSpawn", w - x - size.px( 72 ) ), "ConSuiteSpawn", x, y + row / 2, color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER )
+            draw.SimpleText( count, "ConSuiteSmall", w - px( 18 ), y + row / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER )
+            draw.SimpleText( style.Fit( entry.name, "ConSuiteText", w - x - px( 72 ) ), "ConSuiteText", x, y + row / 2, color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER )
         end
-        drawBar( w, h, self.offset, total )
+        style.ScrollBar( w, 0, h, self.offset, total )
     end
     return panel
 end
@@ -263,7 +211,7 @@ local function buildGrid( parent )
         local items = currentItems()
         local total = math.ceil( #items / size.columns ) * size.row - size.space
         local row = math.floor( ( index - 1 ) / size.columns )
-        self.offset, self.total = approach( self.offset, scrollTo( row, size.row, self:GetTall(), total ) ), total
+        self.offset, self.total = style.Approach( self.offset, style.ScrollTo( row, size.row, self:GetTall(), total ) ), total
 
         local first, last = range( self )
         for i, image in pairs( self.used ) do
@@ -287,7 +235,7 @@ local function buildGrid( parent )
                     self.used[i] = image
                 end
                 local x, y = position( self, i )
-                image:SetPos( x + ( size.tile - size.icon ) / 2, y + size.px( 6 ) )
+                image:SetPos( x + ( size.tile - size.icon ) / 2, y + px( 6 ) )
             end
         end
     end
@@ -299,15 +247,15 @@ local function buildGrid( parent )
         for i = first, last do
             local x, y = position( self, i )
             if i == index then
-                local edge = math.max( size.px( 4 ), 2 )
+                local edge = math.max( px( 4 ), 2 )
                 draw.RoundedBox( RADIUS, x, y, size.tile, size.tile, inCategories and COLOR_TEXT_WEAK or COLOR_OUTLINE )
                 draw.RoundedBox( RADIUS - 2, x + edge, y + edge, size.tile - edge * 2, size.tile - edge * 2, COLOR_TILE_SELECTED )
             else
                 draw.RoundedBox( RADIUS, x, y, size.tile, size.tile, COLOR_TILE )
             end
-            if not items[i].model then drawIcon( items[i], x + ( size.tile - size.icon ) / 2, y + size.px( 6 ), size.icon ) end
+            if not items[i].model then drawIcon( items[i], x + ( size.tile - size.icon ) / 2, y + px( 6 ), size.icon ) end
         end
-        if #items == 0 then draw.SimpleText( "Empty", "ConSuiteSpawn", size.gridW / 2, h / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER ) end
+        if #items == 0 then draw.SimpleText( "Empty", "ConSuiteText", size.gridW / 2, h / 2, COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER ) end
     end
 
     function grid:PaintOver( _, h )
@@ -316,14 +264,14 @@ local function buildGrid( parent )
         local first, last = range( self )
         for i = first, last do
             local x, y = position( self, i )
-            local text = fit( items[i].name, "ConSuiteSpawnSmall", size.tile - size.px( 12 ) )
-            draw.SimpleText( text, "ConSuiteSpawnSmall", x + size.tile / 2, y + size.tile - size.label / 2, i == index and COLOR_TEXT or COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
+            local text = style.Fit( items[i].name, "ConSuiteSmall", size.tile - px( 12 ) )
+            draw.SimpleText( text, "ConSuiteSmall", x + size.tile / 2, y + size.tile - size.label / 2, i == index and COLOR_TEXT or COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
             if i == index then
                 local flash = 1 - math.min( ( RealTime() - flashAt ) / FLASH_TIME, 1 )
                 if flash > 0 then draw.RoundedBox( RADIUS, x, y, size.tile, size.tile, Color( 255, 255, 255, 110 * flash ) ) end
             end
         end
-        drawBar( size.gridW, h, self.offset, self.total )
+        style.ScrollBar( size.gridW, 0, h, self.offset, self.total )
     end
     return grid
 end
@@ -332,7 +280,7 @@ local function buildPreview( parent )
     local panel = vgui.Create( "Panel", parent )
     panel:SetPos( ScrW() - size.margin - size.preview, size.top )
     panel:SetSize( size.preview, size.gridH )
-    local pad = size.px( 16 )
+    local pad = px( 16 )
     local side = size.preview - pad * 2
 
     local model = vgui.Create( "DModelPanel", panel )
@@ -351,7 +299,7 @@ local function buildPreview( parent )
         text:SetWide( side )
         return text
     end
-    local title, details = label( "ConSuiteSpawnTitle", COLOR_TEXT ), label( "ConSuiteSpawnSmall", COLOR_TEXT_WEAK )
+    local title, details = label( "ConSuiteTitle", COLOR_TEXT ), label( "ConSuiteSmall", COLOR_TEXT_WEAK )
 
     local function showModel( item )
         model:SetModel( item.model )
@@ -390,7 +338,7 @@ local function buildPreview( parent )
             showModel( item )
         end
         title:SetPos( pad, pad * 2 + side )
-        details:SetPos( pad, pad * 2 + side + title:GetTall() + size.px( 8 ) )
+        details:SetPos( pad, pad * 2 + side + title:GetTall() + px( 8 ) )
     end
 
     function panel:Paint( w, h )
@@ -400,84 +348,20 @@ local function buildPreview( parent )
     return panel
 end
 
--- Button names by position: bottom, left, right.
-local function drawFace( position, x, y )
-    local pad = ConSuite.GetPad()
-    local kind = pad and pad.type or ""
-    local radius = size.px( 15 )
-    surface.DrawCircle( x, y, radius, COLOR_TEXT )
-    if kind:sub( 1, 2 ) ~= "ps" then
-        local letters = kind:sub( 1, 6 ) == "switch" and { bottom = "B", left = "Y", right = "A" } or { bottom = "A", left = "X", right = "B" }
-        draw.SimpleText( letters[position], "ConSuiteSpawnSmall", x, y, COLOR_TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
-        return
-    end
-    local r = size.px( 6 )
-    surface.SetDrawColor( COLOR_TEXT )
-    if position == "bottom" then
-        surface.DrawLine( x - r, y - r, x + r, y + r )
-        surface.DrawLine( x - r, y + r, x + r, y - r )
-    elseif position == "left" then
-        surface.DrawOutlinedRect( x - r, y - r, r * 2, r * 2, 1 )
-    else
-        surface.DrawCircle( x, y, r, COLOR_TEXT )
-    end
-end
-
-local function shoulderNames()
-    local pad = ConSuite.GetPad()
-    if pad and pad.type and pad.type:sub( 1, 2 ) == "ps" then return "L1", "R1", "L2", "R2" end
-    return "LB", "RB", "LT", "RT"
-end
-
-local function drawKey( text, x, y )
-    surface.SetFont( "ConSuiteSpawnSmall" )
-    local w, h = surface.GetTextSize( text )
-    w, h = w + size.px( 16 ), h + size.px( 6 )
-    draw.RoundedBox( 5, x, y - h / 2, w, h, COLOR_BAR )
-    draw.SimpleText( text, "ConSuiteSpawnSmall", x + w / 2, y, COLOR_TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
-    return w
-end
-
 local function paintRoot( _, w, h )
     loadsLeft = ICONS_PER_FRAME
-    surface.SetDrawColor( COLOR_DIM )
+    surface.SetDrawColor( style.DIM )
     surface.DrawRect( 0, 0, w, h )
 
-    local px = size.px
-    local lb, rb, lt, rt = shoulderNames()
-    local x, y, bar = size.margin, size.margin, px( 56 )
-    draw.RoundedBox( RADIUS, x, y, w - x * 2, bar, COLOR_PANE )
-    x = x + px( 12 )
-    x = x + drawKey( lb, x, y + bar / 2 ) + px( 12 )
-    for i, entry in ipairs( ConSuite.SpawnTabs ) do
-        surface.SetFont( "ConSuiteSpawn" )
-        local width = surface.GetTextSize( entry.name ) + px( 36 )
-        if i == tab then draw.RoundedBox( 5, x, y + px( 8 ), width, bar - px( 16 ), COLOR_ACCENT ) end
-        draw.SimpleText( entry.name, "ConSuiteSpawn", x + width / 2, y + bar / 2, i == tab and COLOR_TEXT or COLOR_TEXT_WEAK, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
-        x = x + width + px( 4 )
-    end
-    drawKey( rb, x + px( 8 ), y + bar / 2 )
-
-    y = h - size.margin - px( 48 )
-    draw.RoundedBox( RADIUS, size.margin, y, w - size.margin * 2, px( 48 ), COLOR_PANE )
-    x, y = size.margin + px( 32 ), y + px( 24 )
-    local function hint( width, text )
-        x = x + width + px( 10 )
-        x = x + draw.SimpleText( text, "ConSuiteSpawnSmall", x, y, COLOR_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER ) + px( 40 )
-    end
-    for _, entry in ipairs( { { "bottom", inCategories and "Select" or "Spawn and close" }, { "left", "Spawn" }, { "right", "Close" } } ) do
-        drawFace( entry[1], x, y )
-        hint( px( 15 ), entry[2] )
-    end
-    local width = drawKey( lt, x, y )
-    width = width + px( 6 ) + drawKey( rt, x + width + px( 6 ), y )
-    hint( width, "Category" )
+    local lb, rb, lt, rt = style.ShoulderNames()
+    style.Tabs( ConSuite.SpawnTabs, tab, lb, rb )
+    style.Hints( {
+        { face = "bottom", text = inCategories and "Select" or "Spawn and close" },
+        { face = "left", text = "Spawn" },
+        { face = "right", text = "Close" },
+        { keys = { lt, rt }, text = "Category" },
+    } )
 end
-
--- The HUD would show through.
-hook.Add( "HUDShouldDraw", "ConSuite.SpawnMenu", function()
-    if IsValid( root ) then return false end
-end )
 
 -- Opening and controls --------------------------------------------------------------------------------------------
 
@@ -496,7 +380,7 @@ function ConSuite.OpenSpawnMenu()
     if IsValid( g_ContextMenu ) and g_ContextMenu:IsVisible() then g_ContextMenu:Close() end
 
     layout()
-    inCategories, heldDirection, fast = false, nil, 0
+    inCategories, fast = false, 0
     previous, ignored = 0, ConSuite.Update().buttons -- buttons already down count after release
     root = vgui.Create( "Panel" )
     root:SetSize( ScrW(), ScrH() )
@@ -518,31 +402,11 @@ local function spawn( stay )
     if not stay then ConSuite.CloseSpawnMenu() end
 end
 
-local function readDirection( state, buttons )
-    if bit.band( buttons, bits.up ) ~= 0 then return "up" end
-    if bit.band( buttons, bits.down ) ~= 0 then return "down" end
-    if bit.band( buttons, bits.left ) ~= 0 then return "left" end
-    if bit.band( buttons, bits.right ) ~= 0 then return "right" end
-    local x, y = state.lx, state.ly
-    if math.max( math.abs( x ), math.abs( y ) ) < STICK_THRESHOLD then return end
-    if math.abs( x ) > math.abs( y ) then return x > 0 and "right" or "left" end
-    return y > 0 and "down" or "up"
-end
-
-local STEPS = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } }
-
-local function updateDirection( direction )
-    local now = RealTime()
-    if direction ~= heldDirection then
-        heldDirection, heldSince, repeatAt = direction, now, now + REPEAT_DELAY
-        if direction then moveBy( STEPS[direction][1], STEPS[direction][2] ) end
-    elseif direction and now >= repeatAt then
-        repeatAt = now + Lerp( math.Clamp( ( now - heldSince - REPEAT_DELAY ) / REPEAT_RAMP, 0, 1 ), REPEAT_SLOW, REPEAT_FAST )
-        -- Holding left stops at the first column; entering the categories takes a new press.
-        if direction == "left" and not inCategories and ( index - 1 ) % size.columns == 0 then return end
-        moveBy( STEPS[direction][1], STEPS[direction][2] )
-    end
-end
+local updateDirection = style.Repeater( function( dx, dy, repeated )
+    -- Holding left stops at the first column; entering the categories takes a new press.
+    if repeated and dx < 0 and not inCategories and ( index - 1 ) % size.columns == 0 then return end
+    moveBy( dx, dy )
+end )
 
 local function updateFast( state )
     local _, y = ConSuite.ShapeStick( state.rx, state.ry, ConSuite.cvars.deadzone_right:GetFloat(), 1.5 )
@@ -586,6 +450,6 @@ function ConSuite.UpdateSpawnMenu( state )
     for _, id in ipairs( { "y", "back", "start", "ls", "rs", "touch_left", "touch_right" } ) do
         if hit( id ) and GetConVar( "consuite_tap_" .. id ):GetString() == "spawnmenu" then ConSuite.CloseSpawnMenu() return end
     end
-    updateDirection( readDirection( state, buttons ) )
+    updateDirection( style.Direction( state, buttons ) )
     updateFast( state )
 end

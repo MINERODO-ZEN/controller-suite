@@ -51,7 +51,7 @@ This links `addon/` into `garrysmod/addons` and copies the module to `garrysmod/
 | RT / R2 | Primary attack | |
 | LT / L2 | Secondary attack | |
 | LB / L1 | Previous weapon | Weapon wheel |
-| RB / R1 | Next weapon | |
+| RB / R1 | Next weapon | Tool list (toolgun) |
 | A / Cross | Jump | |
 | B / Circle | Reload | |
 | X / Square | Use | |
@@ -67,7 +67,7 @@ HL2 shotgun: pull both triggers for the double shot.
 
 ## Settings
 
-Spawn menu > Utilities > User > Controller Suite. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
+Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
 
 `consuite_feedback`: 0 off, 1 rumble, 2 audio haptics.
 
@@ -91,6 +91,11 @@ Spawn menu > Utilities > User > Controller Suite. Console variables start with `
 - [Nielk1](https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db): DualSense trigger effect encoding
 - [SAxense](https://github.com/egormanga/SAxense) and [ds5-bt-haptics](https://github.com/yyusvf/ds5-bt-haptics): Bluetooth haptics format
 
+Controller models, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: simplified, split by button and converted for Source.
+
+- [Playstation 5 Dualsense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by [AHarmlessPotato](https://sketchfab.com/AHarmlessPotato)
+- [Xbox Inalambric Controller (Black)](https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45) by [DogexorRexUwU](https://sketchfab.com/oscar.lopez.riviello)
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the controller models.

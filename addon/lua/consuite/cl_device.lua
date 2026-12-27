@@ -154,7 +154,7 @@ function ConSuite.GetPad() return current end
 
 -- Input goes to menus, not to the player, while one of these is up.
 function ConSuite.InMenu()
-    return gui.IsGameUIVisible() or vgui.CursorVisible() or ConSuite.SpawnMenuOpen() or LocalPlayer():IsTyping()
+    return gui.IsGameUIVisible() or vgui.CursorVisible() or ConSuite.SpawnMenuOpen() or ConSuite.SettingsOpen() or LocalPlayer():IsTyping()
 end
 
 hook.Add( "InputMouseApply", "ConSuite.DeviceSwitch", function( _, x, y )

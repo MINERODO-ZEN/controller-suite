@@ -76,6 +76,7 @@ local function updateFrame()
         ConSuite.UpdateTools( state.buttons )
         ConSuite.UpdateCursor( state, inMenu )
         ConSuite.UpdateSpawnMenu( state )
+        ConSuite.UpdateSettings( state )
         ConSuite.UpdateTriggers( state, inMenu )
     end
     return state, inMenu
