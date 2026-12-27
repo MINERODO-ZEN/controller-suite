@@ -31,6 +31,8 @@ Notes:
 
 - `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` controls whether SDL switches a Bluetooth DualSense to full reports. The switch lasts until the pad disconnects. [src]
 - With Steam Input enabled, SDL sees Steam's virtual Xbox pad, so DualSense features are lost. The module must detect this (`SDL_GetGamepadSteamHandle`) and the addon must tell the user to disable Steam Input for GMod.
+- Trigger rumble is reported by the `SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN` property, true for Xbox One and Series pads. `SDL_RumbleGamepadTriggers` takes a duration; a continuous buzz is kept alive by refreshing it before it expires.
+- On Windows, SDL 3.4 defaults to its XInput driver, which does not implement trigger rumble; the capability comes back false. Setting `SDL_HINT_JOYSTICK_RAWINPUT=1` before `SDL_Init` selects the RawInput driver instead, correlated with Windows.Gaming.Input, and reports trigger rumble. Measured with the harness on an Xbox Series X pad over USB. [local]
 - Link SDL statically. Other modules bring their own SDL; static linking avoids symbol and version clashes.
 
 ## 3. DualSense output report

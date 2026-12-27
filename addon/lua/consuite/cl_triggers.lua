@@ -1,4 +1,5 @@
--- Adaptive triggers of the DualSense, by weapon and by the action bound to each trigger.
+-- Trigger feedback: adaptive triggers of the DualSense and impulse triggers of Xbox pads,
+-- by weapon and by the action bound to each trigger.
 
 local OFF, FEEDBACK, WEAPON, VIBRATION = 0, 1, 2, 3
 
@@ -24,6 +25,19 @@ local sent = {}              -- [button id] = effect the pad has now
 local points = {}            -- [button id] = { press, release }
 local sentSlot
 local firingSince = {}       -- [button id] = time
+
+-- Impulse triggers of Xbox One and Series pads: one motor in each trigger, strength 0..1.
+-- The motors are kept alive with a duration, so they stop by themselves if updates stop.
+local PULSE_REFRESH_MS = 150
+local PULSE_INTERVAL = 0.025
+local PULSE_MIN, PULSE_MAX = 0.04, 1
+local pulses = { lt = {}, rt = {} }
+local impulseSlot, impulseLeft, impulseRight, nextImpulseSend
+local impulseError
+
+local function supportsImpulse( pad )
+    return pad ~= nil and consuite ~= nil and consuite.RumbleTriggers ~= nil and pad.trigger_rumble == true
+end
 
 -- Trigger travel at which the button counts as pressed and as released, or nil for the usual values.
 function ConSuite.TriggerPoints( pad, id )
@@ -74,16 +88,122 @@ local function send( slot, id, mode, a, b, c )
     points[id] = ok and mode == WEAPON and { ( b + SHOT_AFTER ) / 10, a / 10 } or nil
 end
 
+local function setSentSlot( slot )
+    if slot == sentSlot then return end
+    if sentSlot then
+        for id in pairs( SIDES ) do consuite.SetTrigger( sentSlot, SIDES[id], OFF, 0, 0, 0 ) end
+    end
+    sent, points, sentSlot = {}, {}, slot
+end
+
+-- Queue a trigger motor pulse: side "lt", "rt" or "both"; strength and duration in seconds.
+function ConSuite.PulseTrigger( side, strength, duration )
+    if not supportsImpulse( ConSuite.GetPad() ) then return end
+    if not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0 then return end
+    strength = math.Clamp( tonumber( strength ) or 0, 0, PULSE_MAX )
+    duration = math.Clamp( tonumber( duration ) or 0.12, PULSE_MIN, 1 )
+    if strength <= 0 then return end
+
+    local start = RealTime()
+    local function add( id )
+        local list = pulses[id]
+        list[#list + 1] = { strength = strength, start = start, stop = start + duration }
+    end
+    if side == "both" or side == "lt" or side == "left" then add( "lt" ) end
+    if side == "both" or side == "rt" or side == "right" then add( "rt" ) end
+end
+
+function ConSuite.ImpulseStatus()
+    if not consuite or not consuite.RumbleTriggers then return "Impulse triggers need a newer module." end
+    local pad = ConSuite.GetPad()
+    if not pad then return "Connect an Xbox One or Series pad." end
+    if not supportsImpulse( pad ) then return "This pad has no impulse triggers." end
+    if not ConSuite.cvars.enabled:GetBool() then return "Controller input is off." end
+    if ConSuite.cvars.trigger_rumble:GetFloat() <= 0 then return "Impulse triggers are off." end
+    if impulseError and impulseError ~= "" then return "Impulse trigger error: " .. impulseError end
+    return "Impulse triggers ready."
+end
+
+local function pulseLevel( list, now )
+    local level = 0
+    for i = #list, 1, -1 do
+        local item = list[i]
+        if now >= item.stop then
+            table.remove( list, i )
+        else
+            level = math.max( level, item.strength * ( item.stop - now ) / ( item.stop - item.start ) )
+        end
+    end
+    return level
+end
+
+-- Steady motor feedback for profiles with a hold effect (the gravity gun's pull).
+local function holdLevel( ply, id, state, inMenu )
+    if inMenu or not ConSuite.UsingPad or not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0
+        or not system.HasFocus() or not ply:Alive() or ply:InVehicle() or ConSuite.WheelOpen() then return 0 end
+    local weapon = ply:GetActiveWeapon()
+    local profile = IsValid( weapon ) and PROFILES[weapon:GetClass()]
+    local effect = profile and profile[GetConVar( "consuite_tap_" .. id ):GetString()]
+    if not effect or not effect.hold or not hasAmmo( ply, weapon, effect.ammo ) then return 0 end
+    if bit.band( state.buttons, ConSuite.ButtonBits[id] ) == 0 then return 0 end
+    return effect.hold[2] / 8
+end
+
+local function clearImpulse()
+    if impulseSlot and consuite.RumbleTriggers then consuite.RumbleTriggers( impulseSlot, 0, 0, 0 ) end
+    pulses.lt, pulses.rt = {}, {}
+    impulseSlot, impulseLeft, impulseRight, nextImpulseSend = nil, 0, 0, 0
+end
+
+local function sendImpulse( slot, left, right )
+    left, right = math.Clamp( left, 0, PULSE_MAX ), math.Clamp( right, 0, PULSE_MAX )
+    if slot ~= impulseSlot then
+        if impulseSlot and consuite.RumbleTriggers then consuite.RumbleTriggers( impulseSlot, 0, 0, 0 ) end
+        impulseSlot, impulseLeft, impulseRight, nextImpulseSend = slot, 0, 0, 0
+    end
+    local now = RealTime()
+    local active = left > 0 or right > 0
+    local changed = math.abs( left - impulseLeft ) > 0.01 or math.abs( right - impulseRight ) > 0.01
+    if active and now < nextImpulseSend then return end
+    if not changed and not active then return end
+    local ok, err = consuite.RumbleTriggers( slot, left, right, active and PULSE_REFRESH_MS or 0 )
+    impulseLeft, impulseRight, nextImpulseSend = left, right, now + PULSE_INTERVAL
+    if ok then
+        if active then impulseError = nil end
+    elseif active then
+        impulseError = err ~= "" and err or "RumbleTriggers failed"
+    end
+end
+
+local function updateImpulse( pad, state, inMenu )
+    if not supportsImpulse( pad ) or not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0
+        or not system.HasFocus() then
+        if impulseSlot or #pulses.lt > 0 or #pulses.rt > 0 then clearImpulse() end
+        return
+    end
+    local now, scale = RealTime(), ConSuite.cvars.trigger_rumble:GetFloat()
+    local left, right = pulseLevel( pulses.lt, now ), pulseLevel( pulses.rt, now )
+    local ply = LocalPlayer()
+    if IsValid( ply ) then
+        left = math.max( left, holdLevel( ply, "lt", state, inMenu ) )
+        right = math.max( right, holdLevel( ply, "rt", state, inMenu ) )
+    end
+    sendImpulse( pad.slot, left * scale, right * scale )
+end
+
 function ConSuite.UpdateTriggers( state, inMenu )
     local pad = ConSuite.GetPad()
     local slot = pad and pad.type == "ps5" and pad.slot or nil
-    if slot ~= sentSlot then sent, points, sentSlot = {}, {}, slot end
-    if not slot then return end
-    for id in pairs( SIDES ) do send( slot, id, chooseEffect( LocalPlayer(), id, state, inMenu ) ) end
+    setSentSlot( slot )
+    if slot then
+        local ply = LocalPlayer()
+        for id in pairs( SIDES ) do send( slot, id, chooseEffect( ply, id, state, inMenu ) ) end
+    end
+    updateImpulse( pad, state, inMenu )
 end
 
 -- The pad keeps its last effect after the game is gone.
 hook.Add( "ShutDown", "ConSuite.Triggers", function()
-    if not sentSlot then return end
-    for id in pairs( SIDES ) do send( sentSlot, id, OFF ) end
+    if sentSlot then for id in pairs( SIDES ) do send( sentSlot, id, OFF ) end end
+    clearImpulse()
 end )

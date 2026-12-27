@@ -10,6 +10,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - Physgun and toolgun controls
 - Rumble for HL2 weapons and explosions
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
+- Xbox One / Series: impulse triggers for weapon shots, alt fire and the gravity gun's pull
 
 Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](docs/roadmap.md).
 
@@ -74,7 +75,7 @@ HL2 shotgun: pull both triggers for the double shot.
 
 Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
 
-`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics.
+`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_trigger_rumble`: Xbox impulse trigger strength, 0 turns it off. Xbox pads also have a test section in the settings menu.
 
 ## Development
 
