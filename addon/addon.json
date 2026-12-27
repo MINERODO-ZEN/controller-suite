@@ -1,0 +1,6 @@
+{
+	"title": "Controller Suite",
+	"type": "tool",
+	"tags": [ "fun" ],
+	"ignore": [ "*.psd", "*.md" ]
+}
