@@ -22,20 +22,26 @@ Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](do
 
 On multiplayer servers, the addon has to be installed on the server too.
 
-## Build
+## Install
+
+1. Close the game.
+2. Download the zip from [Releases](https://github.com/iosis9/controller-suite/releases).
+3. Extract it into the `GarrysMod` folder, the one with `gmod_win64.exe`.
+
+To uninstall, delete `garrysmod/addons/consuite` and `garrysmod/lua/bin/gmcl_consuite_win64.dll`.
+
+## Build from source
 
 Needs CMake, Ninja and MinGW-w64 g++ (x64).
 
 ```
-git clone --recursive <repository>
-cd <repository folder>
+git clone --recursive https://github.com/iosis9/controller-suite.git
+cd controller-suite
 cmake -S module -B module/build -G Ninja
 cmake --build module/build
 ```
 
-## Install
-
-Close the game first.
+With the game closed:
 
 ```powershell
 .\install.ps1
