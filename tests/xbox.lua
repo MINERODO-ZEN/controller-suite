@@ -39,10 +39,34 @@ local function run()
     check( "pistol pulses the right trigger", rightPeak > 0.15 and sends > 0, result() )
     clear() wait( 0.3 )
 
+    clear() pad.rt = 0.32 wait( 0.12 )
+    check( "partial pull gives pre-shot resistance", rightPeak > 0.1, result() )
+    pad.rt = 0 wait( 0.2 )
+
+    local maxClip = pistol:GetMaxClip1()
+    pistol:SetClip1( maxClip ) wait( 0.05 )
+    clear() ConSuite.PulseTrigger( "rt", 0.5, 0.12, true ) wait( 0.06 )
+    local fullPeak = rightPeak
+    wait( 0.25 )
+    pistol:SetClip1( 1 ) wait( 0.05 )
+    clear() ConSuite.PulseTrigger( "rt", 0.5, 0.12, true ) wait( 0.06 )
+    check( "low ammo increases trigger intensity", fullPeak > 0.1 and rightPeak > fullPeak * 1.15, ( "%.2f -> %.2f" ):format( fullPeak, rightPeak ) )
+    pistol:SetClip1( maxClip ) wait( 0.05 ) clear() wait( 0.25 )
+
     local smg = ply:GetWeapon( "weapon_smg1" )
     input.SelectWeapon( smg ) wait( 1.1 )
     clear() set( "lt", true ) wait( 0.06 ) set( "lt", false ) wait( 0.6 )
     check( "SMG alt fire pulses the left trigger", leftPeak > 0.15 and rightPeak == 0, result() )
+
+    smg:SetClip1( smg:GetMaxClip1() ) wait( 0.05 )
+    clear() ConSuite.PulseTrigger( "rt", 0.4, 0.12, true ) wait( 0.06 )
+    local firstPeak = rightPeak
+    wait( 0.4 )
+    for _ = 1, 20 do ConSuite.PulseTrigger( "rt", 0.4, 0.12, true ) wait( 0.06 ) end
+    clear()
+    for _ = 1, 10 do ConSuite.PulseTrigger( "rt", 0.4, 0.12, true ) wait( 0.06 ) end
+    check( "auto fire ramps trigger intensity", firstPeak > 0.1 and rightPeak > firstPeak * 1.4, ( "%.2f -> %.2f" ):format( firstPeak, rightPeak ) )
+    clear() wait( 0.4 )
 
     RunConsoleCommand( "consuite_trigger_rumble", "0" ) wait( 0.1 ) clear()
     ConSuite.PulseTrigger( "rt", 1, 0.3 ) wait( 0.2 )

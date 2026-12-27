@@ -39,7 +39,7 @@ function ConSuite.PlayEffect( name, scale, pos, trigger )
     local effect = ConSuite.Effects[name]
     if not effect then return end
     if trigger and ConSuite.PulseTrigger then
-        ConSuite.PulseTrigger( trigger, math.max( effect.low, effect.high ) * math.Clamp( scale or 1, 0, 1 ), math.max( effect.time, 0.12 ) )
+        ConSuite.PulseTrigger( trigger, math.max( effect.low, effect.high ) * math.Clamp( scale or 1, 0, 1 ), math.max( effect.time, 0.12 ), true )
     end
     -- Never both: rumble commands take the actuators away from the audio.
     if ConSuite.HapticsActive() then return ConSuite.PlayHaptic( name, scale, pos ) end

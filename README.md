@@ -10,7 +10,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - Physgun and toolgun controls
 - Rumble for HL2 weapons and explosions
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
-- Xbox One / Series: impulse triggers for weapon shots, alt fire and the gravity gun's pull
+- Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties
 
 Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](docs/roadmap.md).
 
