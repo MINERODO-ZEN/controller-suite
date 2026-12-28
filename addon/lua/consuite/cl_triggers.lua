@@ -33,7 +33,6 @@ local PULSE_INTERVAL = 0.025
 local PULSE_MIN, PULSE_MAX = 0.04, 1
 local LOW_AMMO_BOOST = 0.6  -- up to +60% motor strength as the clip empties
 local CLICK_SHARE = 0.6     -- share of the resistance feel used before the shot kick
-local TRIGGER_PRESS = 0.35
 local BURST_GAP = 0.35
 local pulses = { lt = {}, rt = {} }
 local pulseBurst = { lt = { last = 0, start = 0 }, rt = { last = 0, start = 0 } }
@@ -55,8 +54,8 @@ local function hasAmmo( ply, weapon, kind )
     return ammo < 0 or ply:GetAmmoCount( ammo ) > 0
 end
 
-local function ammoScale( weapon )
-    if not IsValid( weapon ) then return 1 end
+local function ammoScale( weapon, effect )
+    if not IsValid( weapon ) or ( effect and effect.ammo == "secondary" ) then return 1 end
     local clip, maxClip = weapon:Clip1(), weapon:GetMaxClip1()
     if clip < 0 or maxClip <= 1 then return 1 end
     return 1 + ( 1 - math.Clamp( clip / maxClip, 0, 1 ) ) * LOW_AMMO_BOOST
@@ -67,8 +66,8 @@ local function profileEffect( weapon, id )
     return profile and profile[GetConVar( "consuite_tap_" .. id ):GetString()]
 end
 
-local function strength( value, ammo )
-    return math.Clamp( math.Round( value * ConSuite.cvars.triggers:GetFloat() * ( ammo or 1 ) ), 1, 8 )
+local function strength( value )
+    return math.Clamp( math.Round( value * ConSuite.cvars.triggers:GetFloat() ), 1, 8 )
 end
 
 local function chooseEffect( ply, id, state, inMenu )
@@ -78,10 +77,9 @@ local function chooseEffect( ply, id, state, inMenu )
     local effect = profileEffect( weapon, id )
     -- An empty weapon leaves the trigger loose.
     if not effect or not hasAmmo( ply, weapon, effect.ammo ) then return OFF end
-    local ammo = ammoScale( weapon )
 
-    if effect.click then return WEAPON, effect.click[1], effect.click[2], strength( effect.click[3], ammo ) end
-    if effect.hold then return FEEDBACK, effect.hold[1], strength( effect.hold[2], ammo ), 0 end
+    if effect.click then return WEAPON, effect.click[1], effect.click[2], strength( effect.click[3] ) end
+    if effect.hold then return FEEDBACK, effect.hold[1], strength( effect.hold[2] ), 0 end
     local auto = effect.auto
     -- The next shot is far off only while reloading or drawing.
     local firing = bit.band( state.buttons, ConSuite.ButtonBits[id] ) ~= 0 and weapon:GetNextPrimaryFire() - CurTime() < 0.3
@@ -89,10 +87,10 @@ local function chooseEffect( ply, id, state, inMenu )
         firingSince[id] = firingSince[id] or RealTime()
         local kick, rise = auto[3], effect.rise
         if rise then kick = kick + ( rise[1] - kick ) * math.min( ( RealTime() - firingSince[id] ) / rise[2], 1 ) end
-        return VIBRATION, auto[1], strength( kick, ammo ), auto[4]
+        return VIBRATION, auto[1], strength( kick ), auto[4]
     end
     firingSince[id] = nil
-    return FEEDBACK, auto[1], strength( auto[2], ammo ), 0
+    return FEEDBACK, auto[1], strength( auto[2] ), 0
 end
 
 local function send( slot, id, mode, a, b, c )
@@ -115,31 +113,31 @@ end
 
 local function shotStrength( id, amount, weapon )
     local effect = profileEffect( weapon, id )
+    if not effect then return amount end
     local now = RealTime()
-    if effect then
-        if effect.click then
-            amount = math.max( amount, effect.click[3] / 8 )
-        elseif effect.auto then
-            local burst = pulseBurst[id]
-            if burst.weapon ~= weapon or now - burst.last > BURST_GAP or now < burst.last then
-                burst.weapon, burst.start = weapon, now
-            end
-            burst.last = now
-            local kick, rise = effect.auto[3], effect.rise
-            if rise then kick = kick + ( rise[1] - kick ) * math.min( ( now - burst.start ) / rise[2], 1 ) end
-            amount = math.max( amount, kick / 8 )
-        elseif effect.hold then
-            amount = math.max( amount, effect.hold[2] / 8 )
+    if effect.click then
+        amount = math.max( amount, effect.click[3] / 8 )
+    elseif effect.auto then
+        local burst = pulseBurst[id]
+        if burst.weapon ~= weapon or now - burst.last > BURST_GAP or now < burst.last then
+            burst.weapon, burst.start = weapon, now
         end
+        burst.last = now
+        local kick, rise = effect.auto[3], effect.rise
+        if rise then kick = kick + ( rise[1] - kick ) * math.min( ( now - burst.start ) / rise[2], 1 ) end
+        amount = math.max( amount, kick / 8 )
+    elseif effect.hold then
+        amount = math.max( amount, effect.hold[2] / 8 )
     end
-    return amount * ammoScale( weapon )
+    return amount * ammoScale( weapon, effect )
 end
 
 -- Queue a trigger motor pulse: side "lt", "rt" or "both"; amount and duration in seconds.
 -- With fromShot, use the active weapon's profile and remaining clip.
 function ConSuite.PulseTrigger( side, amount, duration, fromShot )
     if not supportsImpulse( ConSuite.GetPad() ) then return end
-    if not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0 then return end
+    if not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0
+        or ConSuite.cvars.feedback:GetInt() == 0 then return end
     amount = math.Clamp( tonumber( amount ) or 0, 0, PULSE_MAX )
     duration = math.Clamp( tonumber( duration ) or 0.12, PULSE_MIN, 1 )
     if amount <= 0 then return end
@@ -184,16 +182,16 @@ end
 -- Motor feedback that mirrors the adaptive trigger profiles: pre-shot resistance buzz, steady hold, or auto base.
 local function profileLevel( ply, id, state, inMenu )
     if inMenu or not ConSuite.UsingPad or not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0
-        or not system.HasFocus() or not ply:Alive() or ply:InVehicle() or ConSuite.WheelOpen() then return 0 end
+        or ConSuite.cvars.feedback:GetInt() == 0 or not system.HasFocus() or not ply:Alive() or ply:InVehicle()
+        or ConSuite.WheelOpen() then return 0 end
     local weapon = ply:GetActiveWeapon()
     local effect = profileEffect( weapon, id )
     if not effect or not hasAmmo( ply, weapon, effect.ammo ) then return 0 end
 
     local travel, level = state[id] or 0, 0
     if effect.click then
-        local start = effect.click[1] / 10
-        local stop = math.max( effect.click[2] / 10, TRIGGER_PRESS )
-        if travel > start then
+        local start, stop = effect.click[1] / 10, effect.click[2] / 10
+        if travel > start and travel < stop then
             level = math.Clamp( ( travel - start ) / ( stop - start ), 0, 1 ) * ( effect.click[3] / 8 ) * CLICK_SHARE
         end
     elseif effect.hold then
@@ -201,7 +199,7 @@ local function profileLevel( ply, id, state, inMenu )
     elseif effect.auto then
         if travel > effect.auto[1] / 10 then level = effect.auto[2] / 8 end
     end
-    return level * ammoScale( weapon )
+    return level * ammoScale( weapon, effect )
 end
 
 local function clearImpulse()
@@ -233,7 +231,7 @@ end
 
 local function updateImpulse( pad, state, inMenu )
     if not supportsImpulse( pad ) or not ConSuite.cvars.enabled:GetBool() or ConSuite.cvars.trigger_rumble:GetFloat() <= 0
-        or not system.HasFocus() then
+        or ConSuite.cvars.feedback:GetInt() == 0 or not system.HasFocus() then
         if impulseSlot or #pulses.lt > 0 or #pulses.rt > 0 then clearImpulse() end
         return
     end

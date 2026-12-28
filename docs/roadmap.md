@@ -10,16 +10,16 @@ Background and measurements: [findings.md](findings.md).
 | Weapon wheel, menu cursor, D-pad navigation | Done |
 | Physgun and toolgun controls | Done |
 | Controller spawn menu | Props, entities, weapons, NPCs, vehicles |
-| Settings menu | General, buttons and presets, DualSense. 3D model of the pad with the selected button highlighted |
+| Settings menu | General, buttons and presets, DualSense and Xbox. 3D model of the pad with the selected button highlighted |
 | Rumble | HL2 weapons, explosions, energy balls, gravity gun |
-| Xbox impulse triggers | Same profiles as adaptive triggers: pull buzz, per-shot kicks, auto rise, hold; low-ammo boost |
+| Xbox impulse triggers | Done, tested on an Xbox Series X over USB: same profiles as adaptive triggers: pull buzz, per-shot kicks, auto rise, hold; low-ammo boost |
 | DualSense audio haptics over USB | Same events as rumble, plus reloads |
 | DualSense adaptive triggers | HL2 weapons |
 | DualSense haptics over Bluetooth | Streaming works in a test, not used by the addon |
 | Aim assist | Not started |
 | Weapon bases, vehicles | Not started |
 
-Not tested yet: dedicated servers, Xbox pads (including impulse triggers), a DualSense on a cable without DSX.
+Not tested yet: dedicated servers, Xbox 360 pads, a DualSense on a cable without DSX.
 
 ## Decisions
 

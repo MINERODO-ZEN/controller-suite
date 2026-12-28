@@ -10,7 +10,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - Physgun and toolgun controls
 - Rumble for HL2 weapons and explosions
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
-- Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties
+- Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties (tested on an Xbox Series X over USB)
 
 Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](docs/roadmap.md).
 
@@ -19,6 +19,7 @@ Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](do
 - Windows, 64-bit Garry's Mod
 - [Advanced Toolgun [Hotbar]](https://steamcommunity.com/sharedfiles/filedetails/?id=2806571951) for the tool list
 - Audio haptics: a DualSense connected by USB, or software that emulates a wired one, such as DSX
+- Impulse triggers: an Xbox One or Series controller, tested on an Xbox Series X over USB. Xbox 360 pads have no impulse triggers.
 
 On multiplayer servers, the addon has to be installed on the server too.
 
