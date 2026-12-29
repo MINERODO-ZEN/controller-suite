@@ -62,8 +62,8 @@ This links `addon/` into `garrysmod/addons` and copies the module to `garrysmod/
 | X / Square | Use | |
 | Y / Triangle | Flashlight | |
 | L3 / R3 | Sprint / crouch (toggles) | |
-| D-pad up / down | Undo / noclip | |
-| D-pad left / right | Spawn menu / context menu | |
+| D-pad up / down | Undo / noclip | Down: underbarrel |
+| D-pad left / right | Spawn menu / context menu | Inspect / customize weapon |
 | View / Create | Scoreboard | |
 | Menu / Options | Pause menu | |
 | Touchpad left / right | Suit zoom / walk | |
@@ -74,7 +74,7 @@ HL2 shotgun: pull both triggers for the double shot.
 
 Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
 
-`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics.
+`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_physics`: strength of nearby impacts, breaking, scraping and bullets of others. `consuite_npcs`: strength of nearby NPCs, mines, chargers and thumpers. `consuite_footsteps`: strength of your own footsteps.
 
 ## Development
 

@@ -87,6 +87,9 @@ hook.Add( "CreateMove", "ConSuite.Move", function( cmd )
     if not IsValid( ply ) then return end
 
     local state, inMenu = updateFrame()
+    local isRealCommand = cmd:CommandNumber() ~= 0
+    local weaponImpulse = isRealCommand and ConSuite.TakeWeaponImpulse() or 0
+    if weaponImpulse ~= 0 then cmd:SetImpulse( weaponImpulse ) end
     if inMenu then
         lastLook = SysTime()
         if ConSuite.CanMoveInMenu() then cmd:SetButtons( bit.bor( cmd:GetButtons(), move( ply, cmd, state ) ) ) end
@@ -96,13 +99,13 @@ hook.Add( "CreateMove", "ConSuite.Move", function( cmd )
     look( ply, cmd, state )
     local direction = move( ply, cmd, state )
 
-    local isRealCommand = cmd:CommandNumber() ~= 0
     local keys = bit.bor( direction, ConSuite.GetKeys( isRealCommand ) )
     keys = ConSuite.ApplyShotgun( ply, state, keys, isRealCommand )
+    keys = ConSuite.ApplyAkimbo( ply, keys )
     keys = ConSuite.ApplyPhysgun( cmd, state, keys, isRealCommand )
     if keys ~= 0 then cmd:SetButtons( bit.bor( cmd:GetButtons(), keys ) ) end
 
-    if isRealCommand then
+    if isRealCommand and weaponImpulse == 0 then
         local impulse = ConSuite.TakeImpulse()
         if impulse ~= 0 then cmd:SetImpulse( impulse ) end
     end

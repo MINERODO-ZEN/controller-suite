@@ -2,8 +2,11 @@
 #include "consuite.h"
 #include "audio.h"
 
+#include <chrono>
+#include <future>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 struct lua_State;
 using lua_CFunction = int ( * )( lua_State* );
@@ -242,6 +245,55 @@ static int AddClip( lua_State* L )
     return Result( L, true, "" );
 }
 
+// Clips made in the background, for sounds that are only known while playing.
+struct Loaded { audio::Clip clip; float peak; };
+static std::unordered_map<std::string, std::future<Loaded>> loading;
+static std::unordered_map<std::string, float> peaks;
+
+// LoadClip( name, sound file data, low-pass or tone Hz, seconds )   like AddClip, returns at once. Also reads OGG and MP3.
+static int LoadClip( lua_State* L )
+{
+    size_t size = 0;
+    const std::string name = luaL_checklstring( L, 1, nullptr );
+    const char* data = luaL_checklstring( L, 2, &size );
+    double frequency = luaL_checknumber( L, 3 ), seconds = luaL_optnumber( L, 4, 0 );
+    frequency = frequency > 20 ? ( frequency < 1000 ? frequency : 1000 ) : 20;
+    seconds = seconds > 0 ? ( seconds < 10 ? seconds : 10 ) : 0;
+    if ( loading.count( name ) ) return 0;
+    loading[name] = std::async( std::launch::async, [bytes = std::vector<uint8_t>( data, data + size ), frequency, seconds]() -> Loaded {
+        const std::vector<float> samples = audio::Decode( bytes.data(), bytes.size() );
+        if ( samples.empty() ) return { nullptr, 0 };
+        return { seconds > 0 ? audio::MakePunch( samples, float( frequency ), float( seconds ) ) : audio::MakeClicks( samples, float( frequency ) ), audio::Peak( samples ) };
+    } );
+    return 0;
+}
+
+// ClipPeak( name ) -> nil while loading, 0 when it failed, else the loudest sample of the original sound
+static int ClipPeak( lua_State* L )
+{
+    const std::string name = luaL_checklstring( L, 1, nullptr );
+    const auto job = loading.find( name );
+    if ( job != loading.end() ) {
+        if ( job->second.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::ready ) return 0;
+        Loaded result = job->second.get();
+        loading.erase( job );
+        peaks[name] = result.clip ? result.peak : 0;
+        if ( result.clip ) clips[name] = std::move( result.clip );
+    }
+    const auto peak = peaks.find( name );
+    lua_pushnumber( L, peak == peaks.end() ? 0 : peak->second );
+    return 1;
+}
+
+static int RemoveClip( lua_State* L )
+{
+    const std::string name = luaL_checklstring( L, 1, nullptr );
+    loading.erase( name );
+    peaks.erase( name );
+    clips.erase( name );
+    return 0;
+}
+
 static float Level( double value ) { return value > 0 ? float( value < 1 ? value : 1 ) : 0; }
 
 // PlayClip( name, gain, pan ) -> id, 0 when nothing plays
@@ -300,10 +352,11 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
         { "StartHaptics", StartHaptics }, { "StopHaptics", StopHaptics }, { "PlayTone", PlayTone },
         { "HapticStats", HapticStats }, { "InjectButton", Inject },
         { "StartAudio", StartAudio }, { "StopAudio", StopAudio }, { "AudioState", AudioState },
+        { "LoadClip", LoadClip }, { "ClipPeak", ClipPeak }, { "RemoveClip", RemoveClip },
         { "AddClip", AddClip }, { "PlayClip", PlayClip }, { "AdjustClip", AdjustClip },
         { "GetCursor", GetCursorPosition }, { "SetCursor", SetCursorPosition }, { "InjectWheel", Wheel },
     };
-    lua_createtable( L, 0, 23 );
+    lua_createtable( L, 0, 26 );
     for ( const auto& f : functions ) {
         lua_pushcclosure( L, f.fn, 0 );
         lua_setfield( L, -2, f.name );
@@ -317,6 +370,8 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
 extern "C" __declspec( dllexport ) int gmod13_close( lua_State* )
 {
     audio::Close();
+    loading.clear(); // waits for the ones still running
+    peaks.clear();
     clips.clear();
     HapticsStop();
     if ( ready ) PadsShutdown();

@@ -24,23 +24,61 @@ ConSuite.Effects = {
     stun_hit = { low = 0.35, high = 0.85, time = 0.18 },
     gravity_gun = { low = 0.7, high = 0.6, time = 0.2 },
     gravity_pickup = { low = 0.4, high = 0.35, time = 0.15 },
+    gravity_fail = { low = 0.4, high = 0.3, time = 0.25 },
+    gravity_hold = { low = 0.08, high = 0.05, time = 0.12 },
     explosion = { low = 1, high = 0.7, time = 0.6 },
     ball_explosion = { low = 0.9, high = 0.65, time = 0.45 },
     ball_bounce = { low = 0.35, high = 0.5, time = 0.12 },
     ball_kill = { low = 0.6, high = 0.6, time = 0.3 },
+    impact = { low = 0.5, high = 0.45, time = 0.09 },
+    breaking = { low = 0.6, high = 0.7, time = 0.18 },
+    bullet = { low = 0.1, high = 0.4, time = 0.06 },
+    scrape = { low = 0.1, high = 0.3, time = 0.12 },
+    engine = { low = 0.2, high = 0.1, time = 0.12 },
+    gun = { low = 0.3, high = 0.4, time = 0.08 },
+    cannon = { low = 1, high = 0.7, time = 0.6 },
+    charge = { low = 0.15, high = 0.3, time = 0.8 },
+    burst = { low = 0.5, high = 0.5, time = 0.2 },
+    step = { low = 0.3, high = 0.15, time = 0.1 },
+    step_heavy = { low = 0.6, high = 0.3, time = 0.18 },
+    hit = { low = 0.6, high = 0.5, time = 0.16 },
+    hit_heavy = { low = 1, high = 0.8, time = 0.35 },
+    wet = { low = 0.4, high = 0.3, time = 0.2 },
+    servo_heavy = { low = 0.15, high = 0.2, time = 0.25 },
+    signal = { low = 0, high = 0.3, time = 0.12 },
+    tick = { low = 0, high = 0.2, time = 0.12 },
+    buzz = { low = 0.1, high = 0.3, time = 0.12 },
+    own_step = { low = 0.2, high = 0.1, time = 0.06 },
+    pickup = { low = 0.1, high = 0.35, time = 0.09 },
+    underwater = { low = 0.024, high = 0, time = 0.12 },
 }
 
 local playing = {}
 local nextSend, sending = 0, false
 
 function ConSuite.PlayEffect( name, scale, pos )
-    if not ConSuite.UsingPad or not name or ConSuite.cvars.feedback:GetInt() == 0 then return end
+    if not ConSuite.FeedbackWanted() or not name or ConSuite.cvars.feedback:GetInt() == 0 then return end
     -- Never both: rumble commands take the actuators away from the audio.
     if ConSuite.HapticsActive() then return ConSuite.PlayHaptic( name, scale, pos ) end
     local effect = ConSuite.Effects[name]
     if not effect then return end
     table.insert( playing, { effect = effect, scale = math.Clamp( scale or 1, 0, 1 ), start = RealTime() } )
     nextSend = 0
+end
+
+-- For events that use the sound that was played. level: 0..1.
+function ConSuite.PlayPhysics( kind, path, level, pos )
+    if ConSuite.HapticsActive() then
+        ConSuite.PlaySoundHaptic( path, kind, level, 0, 0, pos )
+    else
+        ConSuite.PlayEffect( kind, level )
+    end
+end
+
+-- Called again and again while something goes on. key: tells the sources apart. kind: scraping and rolling without it.
+function ConSuite.HoldPhysics( key, path, level, pos, kind )
+    kind = kind or "scrape"
+    if ConSuite.HapticsActive() then ConSuite.HoldSoundHaptic( key, path, kind, level, pos ) else ConSuite.PlayEffect( kind, level ) end
 end
 
 local function mix()
@@ -89,7 +127,7 @@ local WEAPONS = {
     weapon_slam = { fire = "throw", alt = "throw" },
     weapon_crowbar = { hit = "melee_hit", miss = "swing" },
     weapon_stunstick = { hit = "stun_hit", miss = "swing" },
-    weapon_physcannon = { shoot = "gravity_gun" },
+    weapon_physcannon = { shoot = "gravity_gun" }, -- grabbing: sh_explosions.lua
     weapon_bugbait = { shoot = "light", throw = "light" },
 }
 

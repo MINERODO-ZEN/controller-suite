@@ -1,19 +1,23 @@
 -- Explosions and energy ball hits, taken from their sounds. Most explosion sounds are played by client effects. Energy
 -- ball sounds are played by the server, and clients get no hook call for those, so the server forwards them.
--- Gravity gun pickups are known to the server only, too.
+-- What the gravity gun does is known to the server only, too.
 
 local MERGE_TIME = 0.1       -- one event can arrive from both sides
+local PICKED_UP, FAILED, HOLDS = 1, 2, 3 -- gravity gun
+local HOLD_INTERVAL = 0.05
+local HOLD_RAMP = 1          -- seconds until the holding loop is at full strength, as in the game
 
 -- The first match counts. Ball sounds have to come before the general one. range: units.
 local KINDS = {
-    { effect = "ball_explosion", range = 1500, names = { "combineball.explosion", "energy_sing_explosion", "combineball_episodic.explosion" } },
+    { effect = "ball_explosion", range = 2000, names = { "combineball.explosion", "energy_sing_explosion", "combineball_episodic.explosion" } },
     { effect = "ball_bounce", range = 1000, names = { "combineball.impact", "energy_bounce", "combineball_episodic.impact" } },
     { effect = "ball_kill", range = 1000, names = { "combineball.killimpact" } },
-    { effect = "explosion", range = 1500, names = { "expl" } },
+    { effect = "explosion", range = 2000, names = { "expl" } },
 }
 
 local function classify( data )
     local name = ( ( data.OriginalSoundName or "" ) .. " " .. ( data.SoundName or "" ) ):lower()
+    if name:find( "flechette", 1, true ) then return end -- small, in sh_npcsounds.lua
     for index, kind in ipairs( KINDS ) do
         for _, part in ipairs( kind.names ) do
             if name:find( part, 1, true ) then return index end
@@ -27,8 +31,16 @@ local function soundPos( data )
 end
 
 if SERVER then
+    util.AddNetworkString( "consuite_gravity" )
+    local function sendGravity( ply, event )
+        net.Start( "consuite_gravity", true )
+        net.WriteUInt( event, 2 )
+        net.Send( ply )
+    end
+
     util.AddNetworkString( "consuite_explosion" )
     hook.Add( "EntityEmitSound", "ConSuite.Explosions", function( data )
+        if IsValid( data.Entity ) and data.Entity:IsPlayer() and data.SoundName:find( "physcannon_tooheavy", 1, true ) then sendGravity( data.Entity, FAILED ) end
         local index = classify( data )
         local pos = index and soundPos( data )
         if not pos then return end
@@ -44,10 +56,22 @@ if SERVER then
         net.Send( near )
     end )
 
-    util.AddNetworkString( "consuite_pickup" )
-    hook.Add( "GravGunOnPickedUp", "ConSuite.Pickup", function( ply )
-        net.Start( "consuite_pickup", true )
-        net.Send( ply )
+    local holding = {}           -- [player] = time of the last message
+    hook.Add( "Tick", "ConSuite.Pickup", function()
+        for _, ply in player.Iterator() do
+            local weapon = ply:GetActiveWeapon()
+            if IsValid( weapon ) and weapon:GetClass() == "weapon_physcannon" and weapon:GetInternalVariable( "m_bActive" ) then
+                if not holding[ply] then
+                    sendGravity( ply, PICKED_UP )
+                    holding[ply] = CurTime()
+                elseif CurTime() - holding[ply] >= HOLD_INTERVAL then
+                    sendGravity( ply, HOLDS )
+                    holding[ply] = CurTime()
+                end
+            else
+                holding[ply] = nil
+            end
+        end
     end )
     return
 end
@@ -71,4 +95,17 @@ net.Receive( "consuite_explosion", function()
     local index = net.ReadUInt( 4 )
     play( index, net.ReadVector() )
 end )
-net.Receive( "consuite_pickup", function() ConSuite.PlayEffect( "gravity_pickup" ) end )
+
+local heldSince = 0
+net.Receive( "consuite_gravity", function()
+    local event = net.ReadUInt( 2 )
+    if event == PICKED_UP then
+        heldSince = RealTime()
+        ConSuite.PlayEffect( "gravity_pickup" )
+    elseif event == FAILED then
+        ConSuite.PlayEffect( "gravity_fail" )
+    else
+        local level = math.min( ( RealTime() - heldSince ) / HOLD_RAMP, 1 )
+        ConSuite.HoldPhysics( "gravity", "weapons/physcannon/hold_loop.wav", level, EyePos(), "gravity_hold" )
+    end
+end )

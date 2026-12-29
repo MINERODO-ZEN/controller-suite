@@ -130,6 +130,24 @@ Read from the source of each addon. No adapter is built yet.
 | MWB | `GetAimDelta()` | `mgbase_binds_*`: two key codes packed as `b1*65536 + b2*256` | button-code path; `weapon:HandleBind( name )` runs an action directly |
 | Sandstorm | `GetAimProgress()` | `cl_sandswep_keycode_*`, optional second key, double tap | button-code path; fires `SandSwep_FireSounds` and `SandSwep_ReloadFinished` |
 
+Inspect, customize and underbarrel, as used by `sh_weaponactions.lua`:
+
+| Base | Inspect | Customize | Underbarrel |
+|---|---|---|---|
+| MWB | `HandleBind( "inspect" )`, both realms | `HandleBind( "customize" )`, both realms | `HandleBind( "underbarrel" )`, both realms |
+| Sandstorm | `StartInspect()`, both realms. Also checks and clears a jam | `sandswep_attachments` console command | `ToggleGLMode()`, both realms |
+| ARC9 | `ARC9.KeyPressed_Inspect` while held | `ToggleCustomize( bool )`, client | `ARC9.KeyPressed_UBGL`, on the press |
+| ArcCW | same state as customize | `arccw_toggle_inv` through `PlayerBindPress` | `arccw_toggle_ubgl`, the same way |
+| TacRP | same state as customize | `TacRP.KeyPressed_Customize`. Peeks while aiming | none |
+| CW 2.0 | none | `attemptToggleInteractionMenu()`, client. No cursor, number keys pick attachments | USE + ATTACK2, M203 only |
+| M9K | none | none | none |
+
+MW Base's customization menu is a `DFrame` with its close button hidden, in the global `MW_CUSTOMIZEMENU`. Attachment and preset lists are full screen `DButton`s inside it whose `DoClick` closes them. Its highlight and stat cards follow the cursor. `cl_mwbmenu.lua` selects its buttons from the pad and calls `DoClick` and `DoRightClick` directly.
+
+MW Base triggers: `SWEP.Trigger.Time` is the pull in seconds. The shot comes when `GetTriggerDelta()` reaches 1, and letting go before that cancels it. Guns with `Trigger.PressedAnimation` (.357, Basilisk, P890 with its double action hammer) move the hammer during the pull. The animation runs on the client only. Trigger attachments change these values, so they are read live. The pad sends impulses 233 to 241 (233 plus 0 to 2 per gun, none, light or deep) while a pull has not reached its break, and `SetupMove` keeps the delta below 1. `Trigger.PressedSound` plays as soon as the trigger registers, so an `EntityEmitSound` hook holds it until the pull is deep (`SOUND_FROM`). The hook gets the player as the entity for a held weapon's sounds, not the weapon. Replacing `EmitSound` on a weapon does nothing: the metatables are searched before its table. Meanwhile the client sets the cycle of that animation from the trigger travel (`HAMMER_CURVE` in `cl_triggers.lua`).
+
+"Both realms" runs from `SetupMove` on impulse 231, 232 or 242, so it is predicted like the key press it replaces. ARC9 uses impulses 40 and 41.
+
 `AdjustMouseSensitivity()` exists on all of these except stock SWEPs, unscoped M9K and some melee weapons. Stick look can call it to get the correct scope scaling with no per-base code.
 
 ARC9's rumble calls `sinput.GetControllerForGamepadIndex`, `sinput.TriggerVibration` and `sinput.SetLEDColor`. A small `sinput` shim gives ARC9 rumble without an adapter.
@@ -205,12 +223,23 @@ MinGW-w64 g++ 16.2 with SDL 3.4.22 linked statically loads and runs in GMod x64.
 - Shots: `Clip1()` or, without a clip, the reserve ammo count drops on the client in singleplayer and on a listen server. Alt fire: the secondary ammo count drops.
 - Melee, gravity gun, bugbait: view model activities `ACT_VM_HITCENTER`, `ACT_VM_MISSCENTER`, `ACT_VM_PRIMARYATTACK`, `ACT_VM_THROW`.
 - The crossbow and RPG refill at once, so a frame can miss the count change. Their fire animation counts too, with a 0.3 s lockout.
+- Physics sounds, logged in singleplayer: the server hook gets all of them, the client hook none. Impacts and breaking come from the world with `Pos`, on `CHAN_STATIC`; bullet impacts use the same files on channel 0. Volume follows the force, up to 0.6 for impacts, 0.8 for breaking and 0.25 for scraping.
+- Scraping and rolling are sound patches on the prop, without `Pos`. A start is two calls, flags 1 and then 3, later changes are flags 3, and the end is not reported. Some materials (glass bottles) use their impact files for this. `GetFrictionSnapshot()` tells whether the prop still touches something, also while the physgun holds it.
+- Removing a `hook.Add` from a file does not remove the hook from a running game. Lua refresh needs `hook.Remove`.
+- `PostEntityFireBullets` reports the bullets of NPCs, with the shooter as `Attacker` and the hit in `Trace`. Logged for the gunship and the floor turret.
+- Hunter, zombine, antlion worker and episodic grub sounds are in `sourceengine/content_hl2_dir.vpk`, the other HL2 NPC sounds in `hl2_sound_misc_dir.vpk`.
+- Servos, alarms, beeps, manhack blades and mine sounds keep 1-20% of their peak below 160 Hz, so their loudness drives the 150 Hz tone. Engines, steps, cannons and claws keep 45-110%.
+- `physcannon_pickup.wav` peaks 0.4 s after its start.
+- `ambient/water/underwater.wav` keeps 79% of its peak below 160 Hz.
+- The server's `EntityEmitSound` reports the engines and guns of NPCs, logged in singleplayer. Engine volumes come through as they change, down to 0. Manhack engines play on the client only, where the hook reports them the same way, at 0.15 to 0.19. Scanners run at 0.26 to 0.48.
+- Some NPC steps (`player/footsteps`, `combine_soldier/gear`) reach the client hook only. `NPC:Disposition()` is server only, so the server sends the hostile NPCs.
+- The gravity gun's `GetInternalVariable( "m_bActive" )` is true on the server while it holds something. A failed grab only plays `physcannon_tooheavy.wav`. The holding loop is reported with rising and falling volume over a second.
 - Explosions: client `EntityEmitSound` gets `BaseExplosionEffect.Sound` for `env_explosion`, frag grenades and barrels.
 - The RPG cannot be put away while its rocket flies.
 
 ### Events only the server sees
 
-`prop_combine_ball` uses the sound scripts `NPC_CombineBall.Impact`, `.KillImpact` and `.Explosion`, played by the server without a client hook call. Gravity gun pickups are known through `GravGunOnPickedUp`, also on the server. `sh_explosions.lua` forwards both, so these effects need the addon on the server.
+`prop_combine_ball` uses the sound scripts `NPC_CombineBall.Impact`, `.KillImpact` and `.Explosion`, played by the server without a client hook call. Gravity gun grabs are read on the server too. `sh_explosions.lua` forwards both, so these effects need the addon on the server.
 
 ### Spawn menu
 
@@ -230,7 +259,7 @@ Test: `module/harness/haptics.lua`, DualSense over Bluetooth, outside the game.
 ### Audio haptics over USB audio
 
 - The pad's audio device has 4 channels at 48 kHz; 3 and 4 drive the left and right actuators. DSX's emulated pad has the same device.
-- HL2 shots and explosions keep 88-100% of their peak below 160 Hz. Reload sounds keep 1-6%, so their loudness drives a 150 Hz tone instead.
+- HL2 shots and explosions keep 88-100% of their peak below 160 Hz. Reload sounds keep 1-6%, so their loudness drives a 150 Hz tone instead. 190 Hz was tried and reverted.
 - Low-pass per sound: 160 Hz by default, 200 for explosions, 250 for the SMG, 300 for the pistol.
 - Only 8 and 16 bit PCM WAV is read. Sound scripts that point to other formats give no haptics.
 - Reload sound times come from the events in the 357, AR2 and crossbow view models, and from the start of the animation for the rest.
@@ -272,3 +301,13 @@ Sound files by format in the Workshop version of each addon. For live haptics (s
 | Glide | 495 | 2 | 7 | 8 |
 | LVS | 334 | 97 | 25 | |
 | simfphys | 176 | 19 | | |
+
+## 11. Live haptics
+
+- The game's `bass.dll` decodes OGG, MP3 and every WAV format from memory, so the module needs no decoder of its own. All 504 sounds of the MW 2019 pistols pack load in 6 ms on average, 23 ms at most.
+- The sound alone does not predict a good length and low-pass: the HL2 pistol and .357 measure alike but need 300 and 160 Hz. The ammo type does separate them.
+- MW Base shots are `weapon.Primary.Sound`, which attachments replace. The channel is no use: the .357 fires on the reload channel.
+- In singleplayer MW Base shots run on the server only, and the client `EntityEmitSound` is not called for sounds the server plays, and forwarding them from a server hook did not work in game either. Shots are read from the round count. Reload sounds are played by the client.
+- MW Base akimbo: `IN_ATTACK` fires the left gun, `IN_ATTACK2` the right one. The pad swaps them, so that each trigger fires the gun on its side.
+- A press of a bound key ends `UsingPad`, and with it feedback. MW Base inspect has no pad button yet, so its sounds are not felt when it is started from the keyboard.
+- MW Base plays reload sounds from the `mg_viewmodel` entity, from events in the model. Its loader removes the `Events` in the animation tables.

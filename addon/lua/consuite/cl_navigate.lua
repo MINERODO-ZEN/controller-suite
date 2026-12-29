@@ -36,9 +36,12 @@ local function collect( panel, clip, scroller, found, list )
     if IsValid( panel.VBar ) and panel.VBar.SetScroll then scroller = panel end
 
     -- Inside a list the clip is the list itself, so that rows scrolled out of view are still found.
+    -- MW Base's own buttons (`bWasHovered`) count as a whole: a preset has its delete button inside.
     local any = false
-    for _, child in ipairs( panel:GetChildren() ) do
-        if collect( child, visible, scroller, found, list ) then any = true end
+    if panel.bWasHovered == nil or not isClickable( panel ) then
+        for _, child in ipairs( panel:GetChildren() ) do
+            if collect( child, visible, scroller, found, list ) then any = true end
+        end
     end
     if any then return true end
     if not isClickable( panel ) then return false end
@@ -55,11 +58,12 @@ local function collect( panel, clip, scroller, found, list )
     return true
 end
 
-local function getItems()
+-- `within`: only look inside this panel.
+local function getItems( within )
     local found = { items = {}, menus = {} }
     local screen = { x1 = 0, y1 = 0, x2 = ScrW(), y2 = ScrH() }
     -- The spawn menu covers everything else.
-    local root = IsValid( g_SpawnMenu ) and g_SpawnMenu:IsVisible() and g_SpawnMenu or vgui.GetWorldPanel()
+    local root = within or IsValid( g_SpawnMenu ) and g_SpawnMenu:IsVisible() and g_SpawnMenu or vgui.GetWorldPanel()
     for _, child in ipairs( root:GetChildren() ) do collect( child, screen, nil, found, found.items ) end
 
     -- Dropdowns belong to the world panel or to the panel that opened them.
@@ -124,6 +128,21 @@ local function centre( panel )
     return ( r.x1 + r.x2 ) / 2, ( r.y1 + r.y2 ) / 2
 end
 
+-- The closest item from `from` in a direction, or nil.
+local function pick( items, from, dx, dy )
+    local best, bestScore
+    for _, item in ipairs( items ) do
+        -- Rows out of view can only be reached from their own list.
+        if item ~= from and ( not item.hidden or item.scroller == from.scroller ) then
+            local value = score( from, item, dx, dy )
+            if value and ( not bestScore or value < bestScore ) then best, bestScore = item, value end
+        end
+    end
+    return best
+end
+
+ConSuite.MenuItems, ConSuite.PickItem, ConSuite.ScrollToItem, ConSuite.PanelCentre = getItems, pick, scrollTo, centre
+
 -- Selects the next panel from the cursor position. ConSuite.FollowTarget then gives the position to move to.
 function ConSuite.Navigate( x, y, dx, dy )
     local items = getItems()
@@ -136,14 +155,7 @@ function ConSuite.Navigate( x, y, dx, dy )
     end
     from = from or { x1 = x, y1 = y, x2 = x, y2 = y }
 
-    local best, bestScore
-    for _, item in ipairs( items ) do
-        -- Rows out of view can only be reached from their own list.
-        if item ~= from and ( not item.hidden or item.scroller == from.scroller ) then
-            local value = score( from, item, dx, dy )
-            if value and ( not bestScore or value < bestScore ) then best, bestScore = item, value end
-        end
-    end
+    local best = pick( items, from, dx, dy )
     if not best then return end
 
     if best.scroller then scrollTo( best ) end

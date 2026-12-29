@@ -5,6 +5,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 struct lua_State;
 
@@ -14,6 +17,19 @@ static int SleepMs( lua_State* L )
         GetProcAddress( GetModuleHandleA( "lua_shared.dll" ), "luaL_checknumber" ) );
     Sleep( DWORD( check( L, 1 ) ) );
     return 0;
+}
+
+// readfile( path ) -> contents or nil; this Lua has no io library
+static int ReadFileText( lua_State* L )
+{
+    static HMODULE lua = GetModuleHandleA( "lua_shared.dll" );
+    static auto check = reinterpret_cast<const char* ( * )( lua_State*, int, size_t* )>( GetProcAddress( lua, "luaL_checklstring" ) );
+    static auto push = reinterpret_cast<void ( * )( lua_State*, const char*, size_t )>( GetProcAddress( lua, "lua_pushlstring" ) );
+    std::ifstream file( check( L, 1, nullptr ), std::ios::binary );
+    if ( !file ) return 0;
+    const std::string data( ( std::istreambuf_iterator<char>( file ) ), {} );
+    push( L, data.data(), data.size() );
+    return 1;
 }
 
 // GMod's own print needs the engine.
@@ -70,6 +86,8 @@ int main( int argc, char** argv )
         luaL_openlibs( L );
         lua_pushcclosure( L, SleepMs, 0 );
         lua_setfield( L, -10002, "sleep" );
+        lua_pushcclosure( L, ReadFileText, 0 );
+        lua_setfield( L, -10002, "readfile" );
         lua_pushcclosure( L, Print, 0 );
         lua_setfield( L, -10002, "print" );
         open( L );
