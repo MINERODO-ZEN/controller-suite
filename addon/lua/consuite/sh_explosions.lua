@@ -106,6 +106,6 @@ net.Receive( "consuite_gravity", function()
         ConSuite.PlayEffect( "gravity_fail" )
     else
         local level = math.min( ( RealTime() - heldSince ) / HOLD_RAMP, 1 )
-        ConSuite.HoldPhysics( "gravity", "weapons/physcannon/hold_loop.wav", level, EyePos(), "gravity_hold" )
+        ConSuite.HoldPhysics( "gravity", "weapons/physcannon/hold_loop.wav", level, EyePos(), "gravity_hold", true )
     end
 end )

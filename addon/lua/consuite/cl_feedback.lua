@@ -5,7 +5,7 @@ local SEND_INTERVAL = 0.025
 local SEND_LENGTH = 150      -- ms; the motors stop by themselves if updates stop, as in a paused game
 local FULL_SHARE = 0.4       -- share of an effect spent at full strength before it fades
 
--- low: heavy motor, high: light motor, 0..1. time: seconds.
+-- low: heavy motor, high: light motor, 0..1. time: seconds. sharp: ends without fading.
 ConSuite.Effects = {
     throw = { low = 0.06, high = 0.15, time = 0.05 },
     swing = { low = 0.06, high = 0.15, time = 0.07 },
@@ -26,14 +26,11 @@ ConSuite.Effects = {
     gravity_pickup = { low = 0.4, high = 0.35, time = 0.15 },
     gravity_fail = { low = 0.4, high = 0.3, time = 0.25 },
     gravity_hold = { low = 0.08, high = 0.05, time = 0.12 },
+    handling = { low = 0, high = 0.45, time = 0.04, sharp = true },
     explosion = { low = 1, high = 0.7, time = 0.6 },
     ball_explosion = { low = 0.9, high = 0.65, time = 0.45 },
     ball_bounce = { low = 0.35, high = 0.5, time = 0.12 },
     ball_kill = { low = 0.6, high = 0.6, time = 0.3 },
-    impact = { low = 0.5, high = 0.45, time = 0.09 },
-    breaking = { low = 0.6, high = 0.7, time = 0.18 },
-    bullet = { low = 0.1, high = 0.4, time = 0.06 },
-    scrape = { low = 0.1, high = 0.3, time = 0.12 },
     engine = { low = 0.2, high = 0.1, time = 0.12 },
     gun = { low = 0.3, high = 0.4, time = 0.08 },
     cannon = { low = 1, high = 0.7, time = 0.6 },
@@ -45,12 +42,10 @@ ConSuite.Effects = {
     hit_heavy = { low = 1, high = 0.8, time = 0.35 },
     wet = { low = 0.4, high = 0.3, time = 0.2 },
     servo_heavy = { low = 0.15, high = 0.2, time = 0.25 },
-    signal = { low = 0, high = 0.3, time = 0.12 },
     tick = { low = 0, high = 0.2, time = 0.12 },
-    buzz = { low = 0.1, high = 0.3, time = 0.12 },
-    own_step = { low = 0.2, high = 0.1, time = 0.06 },
+    signal = { low = 0, high = 0.3, time = 0.12 },
     pickup = { low = 0.1, high = 0.35, time = 0.09 },
-    underwater = { low = 0.024, high = 0, time = 0.12 },
+    flashlight = { low = 0.05, high = 0.3, time = 0.05 },
 }
 
 local playing = {}
@@ -66,19 +61,23 @@ function ConSuite.PlayEffect( name, scale, pos )
     nextSend = 0
 end
 
--- For events that use the sound that was played. level: 0..1.
-function ConSuite.PlayPhysics( kind, path, level, pos )
+-- For events that use the sound that was played. level: 0..1. rumble: whether it is felt without audio haptics, too.
+function ConSuite.PlayPhysics( kind, path, level, pos, rumble )
     if ConSuite.HapticsActive() then
         ConSuite.PlaySoundHaptic( path, kind, level, 0, 0, pos )
-    else
+    elseif rumble then
         ConSuite.PlayEffect( kind, level )
     end
 end
 
 -- Called again and again while something goes on. key: tells the sources apart. kind: scraping and rolling without it.
-function ConSuite.HoldPhysics( key, path, level, pos, kind )
+function ConSuite.HoldPhysics( key, path, level, pos, kind, rumble )
     kind = kind or "scrape"
-    if ConSuite.HapticsActive() then ConSuite.HoldSoundHaptic( key, path, kind, level, pos ) else ConSuite.PlayEffect( kind, level ) end
+    if ConSuite.HapticsActive() then
+        ConSuite.HoldSoundHaptic( key, path, kind, level, pos )
+    elseif rumble then
+        ConSuite.PlayEffect( kind, level )
+    end
 end
 
 local function mix()
@@ -88,8 +87,8 @@ local function mix()
         local progress = ( now - item.start ) / item.effect.time
         if progress >= 1 then
             table.remove( playing, i )
-        else
-            local level = item.scale * math.min( ( 1 - progress ) / ( 1 - FULL_SHARE ), 1 )
+        elseif progress >= 0 then
+            local level = item.scale * ( item.effect.sharp and 1 or math.min( ( 1 - progress ) / ( 1 - FULL_SHARE ), 1 ) )
             low = math.max( low, item.effect.low * level )
             high = math.max( high, item.effect.high * level )
         end
@@ -176,6 +175,36 @@ local RELOADS = {
     weapon_crossbow = { ACT_VM_RELOAD = { { 0.51, "Weapon_Crossbow.BoltElectrify" } } },
 }
 
+-- With rumble, the clicks in those sounds: seconds after the start, strength.
+local PULSES = {
+    ["Weapon_Pistol.Reload"] = { { 0.17, 0.9 }, { 0.48, 1 }, { 0.82, 1 } },
+    ["Weapon_SMG1.Reload"] = { { 0.24, 0.4 }, { 0.79, 1 } },
+    ["Weapon_AR2.Reload_Rotate"] = { { 0.02, 1 }, { 0.27, 0.6 } },
+    ["Weapon_AR2.Reload_Push"] = { { 0.04, 1 } },
+    ["Weapon_357.OpenLoader"] = { { 0.3, 1 } },
+    ["Weapon_357.RemoveLoader"] = { { 0.2, 1 } },
+    ["Weapon_357.ReplaceLoader"] = { { 0, 1 }, { 0.46, 1 } },
+    ["Weapon_357.Spin"] = { { 0, 0.8 } },
+    ["Weapon_Shotgun.Reload"] = { { 0.05, 0.8 } },
+    ["Weapon_Shotgun.Special1"] = { { 0.14, 1 }, { 0.45, 0.7 } },
+    ["Weapon_Crossbow.BoltElectrify"] = { { 0, 0.6 } },
+}
+
+local function playReload( name )
+    if ConSuite.HapticsActive() then ConSuite.PlayEffect( name ) return end
+    if not ConSuite.FeedbackWanted() or ConSuite.cvars.feedback:GetInt() == 0 then return end
+    for _, pulse in ipairs( PULSES[name] ) do
+        table.insert( playing, { effect = ConSuite.Effects.handling, scale = pulse[2], start = RealTime() + pulse[1], reload = true } )
+    end
+end
+
+local function stopReload()
+    if consuite.AdjustClip then ConSuite.StopReloadHaptic() end
+    for i = #playing, 1, -1 do
+        if playing[i].reload then table.remove( playing, i ) end
+    end
+end
+
 local reload, reloadStep
 
 local function startReload( weapon, activity )
@@ -187,7 +216,7 @@ end
 
 local function updateReload( cycle )
     while reload and reload[reloadStep] and cycle >= reload[reloadStep][1] do
-        ConSuite.PlayEffect( reload[reloadStep][2] )
+        playReload( reload[reloadStep][2] )
         reloadStep = reloadStep + 1
     end
 end
@@ -206,7 +235,7 @@ local function watchWeapon()
     local weapon = ply:GetActiveWeapon()
     local effects = IsValid( weapon ) and ply:Alive() and WEAPONS[weapon:GetClass()]
     if last.weapon ~= weapon then
-        if reload and consuite.AdjustClip then ConSuite.StopReloadHaptic() end
+        if reload then stopReload() end
         reload = nil
     end
     if not effects then

@@ -59,7 +59,7 @@ local current, base          -- active weapon and its entry in BASES
 local lastShot = {}          -- time by side
 local rounds, held = {}, {}  -- by side, at the last look
 local clicked = {}           -- by side, whether the trigger was held far enough for its sound at the last look
-local preloaded              -- fire sound already loading for the current weapon
+local preloaded              -- fire sound already loading for the current weapon, and whether for audio haptics
 
 local function findBase( weapon )
     if not IsValid( weapon ) or not weapon:IsScripted() then return end
@@ -149,9 +149,13 @@ hook.Add( "Think", "ConSuite.WeaponSounds", function()
 
     -- Attachments change the fire sound.
     local name = base.shot( weapon )
-    if not name or name == preloaded or not ConSuite.HapticsActive() then return end
-    preloaded = name
-    for _, path in ipairs( filesOf( name ) ) do ConSuite.PreloadHaptic( path, effectOf( weapon ) ) end
+    local active = ConSuite.HapticsActive()
+    local key = name and name .. tostring( active )
+    if not name or key == preloaded then return end
+    preloaded = key
+    if active then
+        for _, path in ipairs( filesOf( name ) ) do ConSuite.PreloadHaptic( path, effectOf( weapon ) ) end
+    end
     for _, click in pairs( { pressed, released } ) do
         for _, path in ipairs( filesOf( click ) ) do ConSuite.PreloadHaptic( path ) end
     end

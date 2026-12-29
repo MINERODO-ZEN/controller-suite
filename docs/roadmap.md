@@ -11,8 +11,8 @@ Background and measurements: [findings.md](findings.md).
 | Physgun and toolgun controls | Done |
 | Controller spawn menu | Props, entities, weapons, NPCs, vehicles |
 | Settings menu | General, buttons and presets, DualSense. 3D model of the pad with the selected button highlighted |
-| Rumble | HL2 weapons, explosions, energy balls, gravity gun |
-| DualSense audio haptics over USB | Same events as rumble, plus reloads |
+| Rumble | HL2 and MW Base weapons with reloads, explosions, energy balls, gravity gun, pickups, flashlight, hits on the player, chargers, vortigaunt healing, thumpers, heavy NPCs |
+| DualSense audio haptics over USB | Same events as rumble, plus physics, footsteps, other NPCs and machines, underwater |
 | DualSense adaptive triggers | HL2 weapons |
 | DualSense haptics over Bluetooth | Streaming works in a test, not used by the addon |
 | Aim assist | Not started |

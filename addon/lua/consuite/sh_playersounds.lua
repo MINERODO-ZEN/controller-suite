@@ -1,4 +1,4 @@
--- Haptics for the player's own footsteps and pickups, and for being under water.
+-- Haptics for the player's own footsteps, pickups and flashlight, and for being under water.
 
 if SERVER then
     util.AddNetworkString( "consuite_step" )
@@ -39,8 +39,6 @@ local function step( foot, path, volume )
     if level <= 0 then return end
     if ConSuite.HapticsActive() then
         ConSuite.PlaySoundHaptic( path, "own_step", level, 0, foot == 0 and -STEP_PAN or STEP_PAN )
-    else
-        ConSuite.PlayEffect( "own_step", level )
     end
 end
 
@@ -50,6 +48,7 @@ hook.Add( "PlayerFootstep", "ConSuite.Steps", function( ply, _, foot, path, volu
 end )
 
 -- One event at a time: a weapon brings its ammo along.
+local aliveSince
 local pending                -- { rank, path, level }
 
 local function pickup( rank, path, level )
@@ -64,11 +63,22 @@ hook.Add( "HUDItemPickedUp", "ConSuite.Pickups", function( name )
     pickup( 2, path, 0.9 )
 end )
 
-local aliveSince
+local lit                    -- whether the flashlight was on at the last look, nil while dead
+
+local function watchFlashlight( ply )
+    local now
+    if aliveSince then now = ply:FlashlightIsOn() end
+    if lit ~= nil and now ~= nil and now ~= lit then
+        ConSuite.PlayPhysics( "flashlight", "items/flashlight1.wav", 1, nil, true )
+    end
+    lit = now
+end
+
 hook.Add( "Think", "ConSuite.Pickups", function()
     local ply = LocalPlayer()
     if not IsValid( ply ) then return end
     aliveSince = ply:Alive() and ( aliveSince or RealTime() ) or nil
+    watchFlashlight( ply )
     if aliveSince and ply:WaterLevel() == 3 then ConSuite.HoldPhysics( "underwater", "ambient/water/underwater.wav", 1, EyePos(), "underwater" ) end
     if not pending then return end
     if aliveSince and RealTime() - aliveSince > SPAWN_QUIET then

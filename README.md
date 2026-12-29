@@ -8,7 +8,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - Movement, look, remappable buttons with separate press and hold actions, presets
 - Weapon wheel, controller spawn menu, menu cursor (right stick or touchpad), D-pad navigation in menus
 - Physgun and toolgun controls
-- Rumble for HL2 weapons and explosions
+- Rumble for weapons, explosions, pickups, hits on you, thumpers and heavy NPCs
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
 
 Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](docs/roadmap.md).
@@ -75,6 +75,10 @@ HL2 shotgun: pull both triggers for the double shot.
 Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
 
 `consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_physics`: strength of nearby impacts, breaking, scraping and bullets of others. `consuite_npcs`: strength of nearby NPCs, mines, chargers and thumpers. `consuite_footsteps`: strength of your own footsteps.
+
+Rumble is kept to your weapons, hits on you, explosions, pickups, the flashlight, chargers, vortigaunt healing, thumpers and heavy NPCs. Physics, footsteps and the other NPCs need audio haptics.
+
+Made with DualSense audio haptics in mind, standard rumble is a bit WIP.
 
 ## Development
 

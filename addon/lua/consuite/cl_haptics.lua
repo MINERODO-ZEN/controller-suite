@@ -60,6 +60,7 @@ local EFFECTS = {
     -- The player, see sh_playersounds.lua.
     own_step = { time = 0.12, gain = 0.45, extra = 60 },
     pickup = { gain = 0.5 },
+    flashlight = { gain = 0.35 },
     gravity_hold = { time = 2.4, gain = 0.2, extra = 40 },
     underwater = { time = 5, gain = 0.12 },
 }
@@ -171,7 +172,7 @@ local function liveClip( path, effect )
 end
 
 function ConSuite.PreloadHaptic( path, effect )
-    if consuite.LoadClip and ConSuite.HapticsActive() then liveClip( path, effect ) end
+    if consuite.LoadClip and ( ConSuite.HapticsActive() or not effect and ConSuite.cvars.feedback:GetInt() ~= 0 ) then liveClip( path, effect ) end
 end
 
 local function place( pos )
@@ -191,6 +192,10 @@ local function playLive( item )
         gain = gain * ( peak >= SILENT_PEAK and math.max( level, item.least ) or 0 )
     end
     if gain <= 0 then return true end
+    if not ConSuite.HapticsActive() then
+        if not item.effect then ConSuite.PlayEffect( "handling", gain ) end
+        return true
+    end
     local id = consuite.PlayClip( item.clip, gain, item.pos and place( item.pos ) or item.pan )
     if item.pos and id ~= 0 then table.insert( moving, { id = id, gain = gain, pos = item.pos } ) end
     return true
@@ -198,9 +203,14 @@ end
 
 -- least: lowest level for a quiet handling sound. pan: -1 left grip to 1 right grip. pos: takes the place of pan.
 function ConSuite.PlaySoundHaptic( path, effect, scale, least, pan, pos )
-    if not consuite.LoadClip or not ConSuite.FeedbackWanted() or not ConSuite.HapticsActive() then return end
-    local gain = ConSuite.cvars.haptic_volume:GetFloat() * ( scale or 1 )
-    if effect then gain = gain * ( EFFECTS[effect].gain or 1 ) else gain = gain * ConSuite.cvars.haptic_reload:GetFloat() end
+    if not consuite.LoadClip or not ConSuite.FeedbackWanted() then return end
+    local gain = scale or 1
+    if not ConSuite.HapticsActive() then
+        -- Handling sounds become rumble, by how loud they are.
+        if effect or ConSuite.cvars.feedback:GetInt() == 0 then return end
+    else
+        gain = gain * ConSuite.cvars.haptic_volume:GetFloat() * ( effect and ( EFFECTS[effect].gain or 1 ) or ConSuite.cvars.haptic_reload:GetFloat() )
+    end
     if gain <= 0 then return end
     local item = { clip = liveClip( path, effect ), effect = effect, gain = gain, least = least or 0, pan = pan or 0, pos = pos, time = RealTime() }
     if not playLive( item ) then table.insert( waiting, item ) end
@@ -277,6 +287,9 @@ end
 
 function ConSuite.UpdateHaptics()
     if not consuite.StartAudio then return end
+    for i = #waiting, 1, -1 do
+        if RealTime() - waiting[i].time > LIVE_WAIT or playLive( waiting[i] ) then table.remove( waiting, i ) end
+    end
     local state = consuite.AudioState()
     if ConSuite.cvars.feedback:GetInt() ~= 2 or not ConSuite.cvars.enabled:GetBool() or not available() then
         if state ~= "closed" then consuite.StopAudio() end
@@ -293,9 +306,6 @@ function ConSuite.UpdateHaptics()
 
     if not next( loaded ) or rebuildAt and RealTime() >= rebuildAt then fillQueue() end
     loadNext()
-    for i = #waiting, 1, -1 do
-        if RealTime() - waiting[i].time > LIVE_WAIT or playLive( waiting[i] ) then table.remove( waiting, i ) end
-    end
     updateLoops()
     for i = #moving, 1, -1 do
         local item = moving[i]

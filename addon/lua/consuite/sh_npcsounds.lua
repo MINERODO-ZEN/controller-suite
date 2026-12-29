@@ -11,37 +11,38 @@ local LEAST = 0.04           -- level below which nothing is sent or played
 -- effect: in cl_haptics.lua and cl_feedback.lua. range: units. level: at no distance. loop: engine or signal that goes on.
 -- charge: loop that lasts while a player next to it gains health or armor. air: loop that lasts until it lands.
 -- full: volume that counts as full, for quiet loops. hostile: only from NPCs that hate the player.
+-- rumble: also felt without audio haptics. That is kept to heavy NPCs, thumpers, chargers and what hits or heals the player.
 local SOUNDS = {
     -- Scanners
     { files = { "scanner/cbot_fly_loop", "scanner/combat_scan_loop6" }, effect = "engine", range = 450, level = 0.8, loop = true, full = 0.45 },
     { files = { "scanner/scanner_photo1", "scanner/combat_scan1.wav", "scanner/combat_scan2.wav" }, effect = "signal", range = 600, level = 1 },
     -- Manhack
     { files = { "manhack/mh_engine_loop" }, effect = "buzz", range = 500, level = 0.65, loop = true, full = 0.2 },
-    { files = { "manhack/grind_flesh" }, effect = "hit", range = 300, level = 0.9 },
+    { files = { "manhack/grind_flesh" }, effect = "hit", range = 300, level = 0.9, rumble = true },
     { files = { "manhack/bat_away", "manhack/gib" }, effect = "hit", range = 400, level = 0.6 },
     { files = { "manhack/grind", "manhack/mh_blade_snick" }, effect = "signal", range = 300, level = 0.8 },
     { files = { "rmine_blades_", "turret_floor/deploy", "scanner/scanner_siren2" }, class = { "npc_manhack" }, effect = "signal", range = 300, level = 0.6 },
     -- Dropship and gunship
-    { files = { "dropship_engine_", "dropship_onground_loop" }, effect = "engine", range = 1800, level = 1, loop = true },
-    { files = { "combine_gunship/engine_", "combine_gunship/gunship_engine_loop" }, effect = "engine", range = 1800, level = 1, loop = true },
-    { files = { "combine_gunship/attack_start", "combine_gunship/attack_stop" }, effect = "servo_heavy", range = 1500, level = 0.7 },
+    { files = { "dropship_engine_", "dropship_onground_loop" }, effect = "engine", range = 1800, level = 1, loop = true, rumble = true },
+    { files = { "combine_gunship/engine_", "combine_gunship/gunship_engine_loop" }, effect = "engine", range = 1800, level = 1, loop = true, rumble = true },
+    { files = { "combine_gunship/attack_start", "combine_gunship/attack_stop" }, effect = "servo_heavy", range = 1500, level = 0.7, rumble = true },
     -- Helicopter
-    { files = { "attack_helicopter/aheli_rotor_loop", "attack_helicopter/aheli_wash_loop" }, effect = "engine", range = 1800, level = 1, loop = true },
-    { files = { "attack_helicopter/aheli_charge_up" }, effect = "charge", range = 1500, level = 0.6 },
+    { files = { "attack_helicopter/aheli_rotor_loop", "attack_helicopter/aheli_wash_loop" }, effect = "engine", range = 1800, level = 1, loop = true, rumble = true },
+    { files = { "attack_helicopter/aheli_charge_up" }, effect = "charge", range = 1500, level = 0.6, rumble = true },
     { files = { "attack_helicopter/aheli_mine_seek_loop" }, effect = "tick", range = 700, level = 1, loop = true },
     -- Hunter
-    { files = { "ministrider/ministrider_footstep" }, effect = "step", range = 600, level = 1, hostile = true },
+    { files = { "ministrider/ministrider_footstep" }, effect = "step", range = 600, level = 1, hostile = true, rumble = true },
     { files = { "ministrider/ministrider_fire" }, effect = "gun", range = 1000, level = 0.9 },
     { files = { "ministrider/ministrider_preflechette" }, effect = "signal", range = 800, level = 0.7 },
     { files = { "ministrider/flechette_explode" }, effect = "burst", range = 500, level = 1 },
     -- Metropolice. The player's own stunstick has its own effect.
-    { files = { "stunstick/stunstick_fleshhit", "stunstick/stunstick_impact" }, class = { "npc_" }, effect = "hit", range = 300, level = 1 },
+    { files = { "stunstick/stunstick_fleshhit", "stunstick/stunstick_impact" }, class = { "npc_" }, effect = "hit", range = 300, level = 1, rumble = true },
     -- Strider. The gunship's belly cannon uses the same sounds.
-    { files = { "strider/strider_minigun" }, effect = "gun", range = 1800, level = 1 },
-    { files = { "strider/charging" }, effect = "charge", range = 2000, level = 1 },
-    { files = { "npc/strider/fire" }, effect = "cannon", range = 2500, level = 1 },
-    { files = { "strider/strider_step" }, effect = "step_heavy", range = 1300, level = 1 },
-    { files = { "strider/strider_legstretch", "strider/creak" }, effect = "servo_heavy", range = 700, level = 0.5 },
+    { files = { "strider/strider_minigun" }, effect = "gun", range = 1800, level = 1, rumble = true },
+    { files = { "strider/charging" }, effect = "charge", range = 2000, level = 1, rumble = true },
+    { files = { "npc/strider/fire" }, effect = "cannon", range = 2500, level = 1, rumble = true },
+    { files = { "strider/strider_step" }, effect = "step_heavy", range = 1300, level = 1, rumble = true },
+    { files = { "strider/strider_legstretch", "strider/creak" }, effect = "servo_heavy", range = 700, level = 0.5, rumble = true },
     -- Camera and turrets
     { files = { "alarms/klaxon1", "roller/remote_yes" }, class = { "npc_combine_camera" }, effect = "signal", range = 600, level = 1 },
     { files = { "turret_floor/shoot" }, effect = "gun", range = 900, level = 0.8 },
@@ -49,22 +50,22 @@ local SOUNDS = {
     { files = { "turret_floor/active", "turret_floor/alarm", "turret_floor/alert", "turret_floor/deploy" }, class = { "npc_turret" }, effect = "signal", range = 500, level = 0.8 },
     { files = { "turret_floor/ping" }, class = { "npc_turret" }, effect = "signal", range = 500, level = 0.45 },
     -- Antlion guard and grub
-    { files = { "antlion_guard/foot_", "antlion_guard/far_foot_" }, effect = "step_heavy", range = 900, level = 0.9, hostile = true },
-    { files = { "antlion_grub/squashed", "antlion_grub/agrub_squish" }, effect = "wet", range = 300, level = 1 },
+    { files = { "antlion_guard/foot_", "antlion_guard/far_foot_" }, effect = "step_heavy", range = 900, level = 0.9, hostile = true, rumble = true },
+    { files = { "antlion_grub/squashed", "antlion_grub/agrub_squish" }, effect = "wet", range = 300, level = 1, rumble = true },
     -- Antlion worker: the spit in the air and where it lands. Wings of every antlion.
     { files = { "antlion/antlion_poisonball" }, effect = "buzz", range = 500, level = 0.6, loop = true },
-    { files = { "antlion/antlion_shoot" }, class = { "grenade_spit" }, effect = "hit", range = 500, level = 0.9 },
+    { files = { "antlion/antlion_shoot" }, class = { "grenade_spit" }, effect = "hit", range = 500, level = 0.9, rumble = true },
     { files = { "npc/antlion/fly1" }, class = { "npc_antlion" }, effect = "buzz", range = 600, level = 0.7, loop = true, air = true },
     -- Grenades of players and zombines
     { files = { "weapons/grenade/tick1" }, class = { "npc_grenade_frag" }, effect = "signal", range = 500, level = 1 },
     -- Zombine
     { files = { "zombine/zombine_readygrenade" }, effect = "signal", range = 600, level = 1 },
     -- DOG
-    { files = { "dog/dog_footstep" }, effect = "step_heavy", range = 800, level = 0.5 },
-    { files = { "dog/dog_servo", "dog/dog_pneumatic" }, effect = "signal", range = 350, level = 0.4 },
-    { files = { "weapons/physcannon/" }, class = { "npc_dog" }, effect = "burst", range = 900, level = 1 },
+    { files = { "dog/dog_footstep" }, effect = "step_heavy", range = 800, level = 0.5, rumble = true },
+    { files = { "dog/dog_servo", "dog/dog_pneumatic" }, effect = "signal", range = 350, level = 0.4, rumble = true },
+    { files = { "weapons/physcannon/" }, class = { "npc_dog" }, effect = "burst", range = 900, level = 1, rumble = true },
     -- Vortigaunt
-    { files = { "vort/health_charge" }, effect = "charge", range = 300, level = 0.8 },
+    { files = { "vort/health_charge" }, effect = "charge", range = 300, level = 0.8, rumble = true },
     -- Barnacle
     { files = { "barnacle/barnacle_crunch", "barnacle/bcl_chew", "barnacle/neck_snap" }, effect = "wet", range = 400, level = 1 },
     { files = { "barnacle/barnacle_tongue_pull", "barnacle/barnacle_pull", "barnacle/barnacle_digesting", "barnacle/barnacle_gulp" }, effect = "wet", range = 350, level = 0.6 },
@@ -72,13 +73,13 @@ local SOUNDS = {
     { files = { "combine_mine_active_loop" }, effect = "tick", range = 400, level = 0.8, loop = true },
     { files = { "combine_mine_deploy", "combine_mine_deactivate", "roller/blade_in", "roller/blade_cut" }, class = { "combine_mine" }, effect = "signal", range = 400, level = 1 },
     -- Chargers, also a vortigaunt charging the suit
-    { files = { "items/medcharge4", "items/suitcharge1" }, effect = "tick", range = 250, level = 0.6, loop = true, charge = true },
-    { files = { "items/medshot4", "items/suitchargeok1", "items/medshotno1", "items/suitchargeno1" }, effect = "signal", range = 250, level = 0.9 },
+    { files = { "items/medcharge4", "items/suitcharge1" }, effect = "tick", range = 250, level = 0.6, loop = true, charge = true, rumble = true },
+    { files = { "items/medshot4", "items/suitchargeok1", "items/medshotno1", "items/suitchargeno1" }, effect = "signal", range = 250, level = 0.9, rumble = true },
     -- Thumper
-    { files = { "machines/thumper_hit" }, effect = "cannon", range = 1500, level = 0.9 },
-    { files = { "machines/thumper_amb" }, effect = "engine", range = 800, level = 0.6, loop = true },
-    { files = { "machines/thumper_startup", "machines/thumper_shutdown" }, effect = "charge", range = 800, level = 0.6 },
-    { files = { "machines/thumper_top" }, effect = "servo_heavy", range = 700, level = 0.4 },
+    { files = { "machines/thumper_hit" }, effect = "cannon", range = 1500, level = 0.9, rumble = true },
+    { files = { "machines/thumper_amb" }, effect = "engine", range = 800, level = 0.6, loop = true, rumble = true },
+    { files = { "machines/thumper_startup", "machines/thumper_shutdown" }, effect = "charge", range = 800, level = 0.6, rumble = true },
+    { files = { "machines/thumper_top" }, effect = "servo_heavy", range = 700, level = 0.4, rumble = true },
     -- Footsteps of the other NPCs. Those with an entry above also play plain steps, which are left out.
     { files = { "/foot", "footstep", "_foot", "/gear", "ph_step" }, class = { "npc_" }, except = { npc_hunter = true, npc_antlionguard = true, npc_strider = true, npc_dog = true, npc_manhack = true },
         effect = "step", range = 450, level = 0.8, hostile = true, step = true },
@@ -140,9 +141,11 @@ local function levelOf( item, distance )
     return item.level * math.max( 1 - distance / item.range, 0 )
 end
 
+local MOST_HITS = 4          -- per player and tick, the strongest ones
+local MOST_LOOPS = 3         -- per player
+local MOST_SENT = 10         -- of each. The client picks, because rumble leaves some out.
+
 if SERVER then
-    local MOST_HITS = 4          -- per player and tick, the strongest ones
-    local MOST_LOOPS = 3         -- per player
     local LOOP_INTERVAL = 0.05
     local SHOT_INTERVAL = 0.07   -- between two felt bullets of a gun
     local CHARGE_START, CHARGE_GAP = 1, 0.5 -- seconds a charger may take to give the first and the next point
@@ -219,7 +222,7 @@ if SERVER then
                 if not isNewStep( data.Entity ) then return end
                 level = stepLevel( item, data.Volume )
             end
-            if pos then table.insert( hits, { effect = item.effect, path = path, level = level, range = item.range, pos = pos, hostile = item.hostile and data.Entity } ) end
+            if pos then table.insert( hits, { effect = item.effect, path = path, level = level, range = item.range, pos = pos, hostile = item.hostile and data.Entity, rumble = item.rumble } ) end
         end
     end )
 
@@ -228,7 +231,7 @@ if SERVER then
         local gun = IsValid( shooter ) and GUNS[shooter:GetClass()]
         if not gun or CurTime() - ( lastShot[shooter] or 0 ) < SHOT_INTERVAL then return end
         lastShot[shooter] = CurTime()
-        table.insert( hits, { effect = "gun", path = gun.path, level = gun.level, range = gun.range, pos = shooter:WorldSpaceCenter() } )
+        table.insert( hits, { effect = "gun", path = gun.path, level = gun.level, range = gun.range, pos = shooter:WorldSpaceCenter(), rumble = true } )
     end )
 
     hook.Add( "PostEntityTakeDamage", "ConSuite.Npcs", function( victim, damage )
@@ -239,7 +242,7 @@ if SERVER then
         if not hit or damage:IsBulletDamage() or CurTime() - ( lastHit[source] or 0 ) < HIT_INTERVAL then return end
         lastHit[source] = CurTime()
         local path = hit.path:format( math.random( hit.first or 1, hit.count ) )
-        table.insert( hits, { effect = hit.effect or "hit", path = path, level = hit.level, pos = source:WorldSpaceCenter(), player = victim } )
+        table.insert( hits, { effect = hit.effect or "hit", path = path, level = hit.level, pos = source:WorldSpaceCenter(), player = victim, rumble = true } )
     end )
 
     hook.Add( "EntityRemoved", "ConSuite.Npcs", function( entity )
@@ -278,6 +281,7 @@ if SERVER then
                     net.WriteString( entry.item.path )
                     net.WriteFloat( entry.level )
                     net.WriteVector( entry.item.pos )
+                    net.WriteBool( entry.item.rumble == true )
                 end
                 net.Send( ply )
             end
@@ -314,13 +318,13 @@ if SERVER then
                 for effect, loop in pairs( best ) do
                     table.insert( list, {
                         key = entity:EntIndex() .. effect, effect = effect, path = loop.path, range = loop.item.range,
-                        level = loop.item.level * math.min( loop.volume, 1 ), pos = entity:WorldSpaceCenter(),
+                        level = loop.item.level * math.min( loop.volume, 1 ), pos = entity:WorldSpaceCenter(), rumble = loop.item.rumble,
                     } )
                 end
                 if not next( items ) then loops[entity] = nil end
             end
         end
-        if #list > 0 then send( "consuite_npc_loops", list, MOST_LOOPS ) end
+        if #list > 0 then send( "consuite_npc_loops", list, MOST_SENT ) end
     end
 
     -- Some steps play on the client only, which does not know who is hostile.
@@ -356,7 +360,7 @@ if SERVER then
         for _, ply in player.Iterator() do
             local now = ply:IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE )
             if now and not lifted[ply] then
-                table.insert( hits, { effect = "wet", path = GRAB, level = 1, pos = ply:EyePos(), player = ply } )
+                table.insert( hits, { effect = "wet", path = GRAB, level = 1, pos = ply:EyePos(), player = ply, rumble = true } )
             end
             lifted[ply] = now
         end
@@ -366,7 +370,7 @@ if SERVER then
         watchBarnacles()
         tellHostile()
         if #hits > 0 then
-            send( "consuite_npc_hits", hits, MOST_HITS )
+            send( "consuite_npc_hits", hits, MOST_SENT )
             hits = {}
         end
         if CurTime() < nextLoops and nextLoops - CurTime() < 1 or not next( loops ) then return end
@@ -387,16 +391,20 @@ net.Receive( "consuite_hostile", function()
     end
 end )
 
-local function play( effect, path, level, pos )
+local function isFelt( rumble )
+    return rumble or ConSuite.HapticsActive()
+end
+
+local function play( effect, path, level, pos, rumble )
+    if not isFelt( rumble ) then return end
     level = level * ConSuite.cvars.npcs:GetFloat()
     if level < LEAST or RealTime() - ( lastTime[path] or 0 ) < MERGE_TIME then return end
     lastTime[path] = RealTime()
-    ConSuite.PlayPhysics( effect, path, level, pos )
+    ConSuite.PlayPhysics( effect, path, level, pos, rumble )
 end
 
 -- Some loops run on the client only, such as a manhack's engine.
 local LOOP_INTERVAL = 0.05
-local MOST_LOOPS = 3
 local loops, nextLoops = {}, 0 -- [entity] = { [path] = { index, volume } }
 
 hook.Add( "Think", "ConSuite.NpcLoops", function()
@@ -417,8 +425,8 @@ hook.Add( "Think", "ConSuite.NpcLoops", function()
             local pos = entity:WorldSpaceCenter()
             for effect, loop in pairs( best ) do
                 local level = levelOf( loop.item, eye:Distance( pos ) ) * loop.volume * ConSuite.cvars.npcs:GetFloat()
-                if level >= LEAST then
-                    table.insert( list, { key = entity:EntIndex() .. effect, effect = effect, path = loop.path, level = level, pos = pos } )
+                if level >= LEAST and isFelt( loop.item.rumble ) then
+                    table.insert( list, { key = entity:EntIndex() .. effect, effect = effect, path = loop.path, level = level, pos = pos, rumble = loop.item.rumble } )
                 end
             end
         end
@@ -426,7 +434,7 @@ hook.Add( "Think", "ConSuite.NpcLoops", function()
     table.sort( list, function( a, b ) return a.level > b.level end )
     for i = 1, math.min( #list, MOST_LOOPS ) do
         local item = list[i]
-        ConSuite.HoldPhysics( item.key, item.path, item.level, item.pos, item.effect )
+        ConSuite.HoldPhysics( item.key, item.path, item.level, item.pos, item.effect, item.rumble )
     end
 end )
 
@@ -449,16 +457,27 @@ hook.Add( "EntityEmitSound", "ConSuite.Npcs", function( data )
         if not isNewStep( data.Entity ) then return end
         level = level * stepLevel( item, data.Volume ) / item.level
     end
-    play( item.effect, path, level, pos )
+    play( item.effect, path, level, pos, item.rumble )
 end )
 
 net.Receive( "consuite_npc_hits", function()
-    for _ = 1, net.ReadUInt( 4 ) do play( net.ReadString(), net.ReadString(), net.ReadFloat(), net.ReadVector() ) end
+    local played = 0
+    for _ = 1, net.ReadUInt( 4 ) do
+        local effect, path, level, pos, rumble = net.ReadString(), net.ReadString(), net.ReadFloat(), net.ReadVector(), net.ReadBool()
+        if played < MOST_HITS and isFelt( rumble ) then
+            played = played + 1
+            play( effect, path, level, pos, rumble )
+        end
+    end
 end )
 
 net.Receive( "consuite_npc_loops", function()
+    local held = 0
     for _ = 1, net.ReadUInt( 4 ) do
-        local key, effect, path, level, pos = net.ReadString(), net.ReadString(), net.ReadString(), net.ReadFloat(), net.ReadVector()
-        ConSuite.HoldPhysics( key, path, level * ConSuite.cvars.npcs:GetFloat(), pos, effect )
+        local key, effect, path, level, pos, rumble = net.ReadString(), net.ReadString(), net.ReadString(), net.ReadFloat(), net.ReadVector(), net.ReadBool()
+        if held < MOST_LOOPS and isFelt( rumble ) then
+            held = held + 1
+            ConSuite.HoldPhysics( key, path, level * ConSuite.cvars.npcs:GetFloat(), pos, effect, rumble )
+        end
     end
 end )
