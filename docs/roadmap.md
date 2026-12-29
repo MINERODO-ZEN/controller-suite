@@ -11,9 +11,9 @@ Background and measurements: [findings.md](findings.md).
 | Physgun and toolgun controls | Done |
 | Controller spawn menu | Props, entities, weapons, NPCs, vehicles |
 | Settings menu | General, buttons and presets, DualSense and Xbox. 3D model of the pad with the selected button highlighted |
-| Rumble | HL2 weapons, explosions, energy balls, gravity gun |
+| Rumble | HL2 and MW Base weapons with reloads, explosions, energy balls, gravity gun, pickups, flashlight, hits on the player, chargers, vortigaunt healing, thumpers, heavy NPCs |
 | Xbox impulse triggers | Done, tested on an Xbox Series X over USB: same profiles as adaptive triggers: pull buzz, per-shot kicks, auto rise, hold; low-ammo boost |
-| DualSense audio haptics over USB | Same events as rumble, plus reloads |
+| DualSense audio haptics over USB | Same events as rumble, plus physics, footsteps, other NPCs and machines, underwater |
 | DualSense adaptive triggers | HL2 weapons |
 | DualSense haptics over Bluetooth | Streaming works in a test, not used by the addon |
 | Aim assist | Not started |
@@ -41,13 +41,13 @@ Not tested yet: dedicated servers, Xbox 360 pads, a DualSense on a cable without
 
 ### Feedback
 
-- Live haptics for weapon bases, instead of a fixed sound table:
-  1. When a weapon is equipped, read its fire and reload sounds and filter them in the module in the background.
-  2. Play them from the base's own shot and reload events.
-  3. Add OGG and MP3 decoding to the module. TacRP, ArcCW and CW 2.0 are nearly all PCM WAV and can come first; Sandstorm is all OGG, M9K mostly MP3.
-  4. Pick the low-pass and length from the sound, since hand tuning per weapon does not scale.
-- Adaptive trigger profiles for weapon bases and the physgun.
-- More events: gravity gun drop, footsteps, landing, damage.
+- Live haptics for weapon bases (`cl_weaponsounds.lua`). MW Base is done, not yet tested in game. For another base, add an entry to `BASES`: its fire sound, its round count, its trigger state and clicks, and which entity plays its reload sounds.
+- Inspect, customize and underbarrel actions (`sh_weaponactions.lua`) are written for every base, not yet tested in game. CW 2.0 picks attachments with the number keys, which the pad does not have yet.
+- Adaptive trigger profiles for the other weapon bases and the physgun. MW Base is done (`mwbEffect` in `cl_triggers.lua`), not yet tested in game.
+- Nearby physics (`sh_physics.lua`): impacts, breaking, scraping, rolling, splashes, bullet impacts of others. Not yet tested in game.
+- NPCs and map entities (`sh_npcsounds.lua`): engines, steps, guns, hits on the player, mines, chargers, thumpers, grenade ticks, footsteps of hostile NPCs. Most tested in game.
+- Own footsteps, pickups and the underwater loop, with a 40% lower low-pass under water (`sh_playersounds.lua`). Not yet tested in game.
+- More events: gravity gun drop, landing, damage.
 - Lightbar, touchpad gestures, optional gyro aim.
 
 ### Aim assist

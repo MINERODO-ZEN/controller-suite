@@ -8,7 +8,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - Movement, look, remappable buttons with separate press and hold actions, presets
 - Weapon wheel, controller spawn menu, menu cursor (right stick or touchpad), D-pad navigation in menus
 - Physgun and toolgun controls
-- Rumble for HL2 weapons and explosions
+- Rumble for weapons, explosions, pickups, hits on you, thumpers and heavy NPCs
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
 - Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties (tested on an Xbox Series X over USB)
 
@@ -64,8 +64,8 @@ This links `addon/` into `garrysmod/addons` and copies the module to `garrysmod/
 | X / Square | Use | |
 | Y / Triangle | Flashlight | |
 | L3 / R3 | Sprint / crouch (toggles) | |
-| D-pad up / down | Undo / noclip | |
-| D-pad left / right | Spawn menu / context menu | |
+| D-pad up / down | Undo / noclip | Down: underbarrel |
+| D-pad left / right | Spawn menu / context menu | Inspect / customize weapon |
 | View / Create | Scoreboard | |
 | Menu / Options | Pause menu | |
 | Touchpad left / right | Suit zoom / walk | |
@@ -76,7 +76,11 @@ HL2 shotgun: pull both triggers for the double shot.
 
 Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
 
-`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_trigger_rumble`: Xbox impulse trigger strength, 0 turns it off. Xbox pads also have a test section in the settings menu.
+`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_physics`: strength of nearby impacts, breaking, scraping and bullets of others. `consuite_npcs`: strength of nearby NPCs, mines, chargers and thumpers. `consuite_footsteps`: strength of your own footsteps. `consuite_trigger_rumble`: Xbox impulse trigger strength, 0 turns it off. Xbox pads also have a test section in the settings menu.
+
+Rumble is kept to your weapons, hits on you, explosions, pickups, the flashlight, chargers, vortigaunt healing, thumpers and heavy NPCs. Physics, footsteps and the other NPCs need audio haptics.
+
+Made with DualSense audio haptics in mind, standard rumble is a bit WIP.
 
 ## Development
 

@@ -43,11 +43,15 @@ local function cycleWeapon( direction )
 end
 
 -- Weapon bases take over binds in PlayerBindPress, so commands that stand in for a bind go through it first.
-local function runBind( bind )
+function ConSuite.SendBind( bind )
     ConSuite.SendingBind = true
     local taken = hook.Run( "PlayerBindPress", LocalPlayer(), bind, true, KEY_NONE )
     ConSuite.SendingBind = false
-    if not taken then RunConsoleCommand( bind ) end
+    return taken
+end
+
+local function runBind( bind )
+    if not ConSuite.SendBind( bind ) then RunConsoleCommand( bind ) end
 end
 
 -- One press opens, the next closes. Gamemodes without the sandbox panel get a normal held bind.
@@ -85,6 +89,9 @@ ConSuite.ActionList = {
     { id = "tools", name = "Tool list (toolgun)", available = function() return ConSuite.CanOpenTools() end, run = function() ConSuite.OpenTools() end, stop = function() ConSuite.CloseTools() end },
     { id = "next_weapon", name = "Next weapon", run = function() cycleWeapon( 1 ) end },
     { id = "prev_weapon", name = "Previous weapon", run = function() cycleWeapon( -1 ) end },
+    ConSuite.WeaponAction( "inspect", "Inspect weapon" ),
+    ConSuite.WeaponAction( "customize", "Customize weapon" ),
+    ConSuite.WeaponAction( "underbarrel", "Underbarrel" ),
     { id = "spawnmenu", name = "Spawn menu (controller)", menu = true, run = function()
         if not ConSuite.OpenSpawnMenu() then ConSuite.Actions.spawnmenu_stock.run() end
     end },
@@ -99,6 +106,9 @@ ConSuite.ActionList = {
 
 ConSuite.Actions = {}
 for _, action in ipairs( ConSuite.ActionList ) do ConSuite.Actions[action.id] = action end
+
+-- Presses IN_* bits for one command.
+function ConSuite.TapKeys( keys ) latched = bit.bor( latched, keys ) end
 
 function ConSuite.TogglePause()
     if gui.IsGameUIVisible() then gui.HideGameUI() else gui.ActivateGameUI() end
@@ -257,6 +267,29 @@ function ConSuite.ApplyShotgun( ply, state, keys, isRealCommand )
     if shotgunMode == "single" or shotgunTap then keys = bit.bor( keys, IN_ATTACK ) end
     if shotgunMode == "double" and secondary then keys = bit.bor( keys, IN_ATTACK2 ) end
     if isRealCommand then shotgunTap = false end
+    return keys
+end
+
+-- Whether an attack action fires the right gun of an MW Base akimbo pair.
+function ConSuite.IsRightGun( action )
+    for _, id in ipairs( { "lt", "lb" } ) do
+        if GetConVar( "consuite_tap_" .. id ):GetString() == "attack" then return action ~= "attack" end
+    end
+    return action == "attack"
+end
+
+-- MW Base akimbo: IN_ATTACK fires the left gun and IN_ATTACK2 the right one, as on a mouse. With primary on the right
+-- trigger that is the wrong way round, so the two trade places.
+function ConSuite.ApplyAkimbo( ply, keys )
+    local weapon = ply:GetActiveWeapon()
+    if not IsValid( weapon ) or not weapon.IsAkimbo or not weapon:IsAkimbo() then return keys end
+    local primary = bit.band( keys, IN_ATTACK ) ~= 0
+    local secondary = held.attack2 or bit.band( keys, IN_ATTACK2 ) ~= 0
+    toggled.attack2 = nil -- it fires here, it does not aim
+    if not ConSuite.IsRightGun( "attack" ) then primary, secondary = secondary, primary end
+    keys = bit.band( keys, bit.bnot( bit.bor( IN_ATTACK, IN_ATTACK2 ) ) )
+    if secondary then keys = bit.bor( keys, IN_ATTACK ) end
+    if primary then keys = bit.bor( keys, IN_ATTACK2 ) end
     return keys
 end
 

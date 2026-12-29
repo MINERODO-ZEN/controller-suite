@@ -19,8 +19,12 @@ ConSuite.cvars = {
     rotate_speed = cvar( "rotate_speed", "240", "Physgun rotation, degrees per second at full stick before it speeds up", 10, 720 ),
     prop_distance_speed = cvar( "prop_distance_speed", "15", "Physgun distance, wheel steps per second", 1, 60 ),
     feedback = cvar( "feedback", "1", "Feedback: 0 off, 1 rumble, 2 audio haptics (DualSense, wired)", 0, 2 ),
+    feedback_always = cvar( "feedback_always", "0", "Rumble and haptics also while mouse and keyboard are used", 0, 1 ),
     haptic_volume = cvar( "haptic_volume", "0.8", "Audio haptics volume", 0, 1 ),
     haptic_reload = cvar( "haptic_reload", "1", "Reload share of the audio haptics volume", 0, 1 ),
+    physics = cvar( "physics", "0.7", "Strength of nearby impacts, breaking, scraping and bullets of others, 0 turns them off", 0, 1 ),
+    npcs = cvar( "npcs", "0.8", "Strength of nearby NPCs, mines, chargers and thumpers, 0 turns them off", 0, 1 ),
+    footsteps = cvar( "footsteps", "0.5", "Strength of the player's own footsteps, 0 turns them off", 0, 1 ),
     haptic_lowpass = cvar( "haptic_lowpass", "160", "Audio haptics low-pass for shots, Hz. Explosions use 40 Hz more, the SMG 90, the pistol 140", 60, 400 ),
     triggers = cvar( "triggers", "1", "Adaptive trigger resistance, 0 turns it off", 0, 1 ),
     trigger_rumble = cvar( "trigger_rumble", "1", "Xbox impulse trigger strength, 0 turns it off", 0, 1 ),
@@ -65,7 +69,7 @@ ConSuite.Presets = {
             back = "scoreboard", start = "pause",
             touch_left = "zoom", touch_right = "walk",
         },
-        hold = { lb = "weapon_wheel", rb = "tools" },
+        hold = { lb = "weapon_wheel", rb = "tools", left = "inspect", right = "customize", down = "underbarrel" },
     },
     { id = "fast", name = "Fast switch only", tap = {}, hold = { lb = "none", rb = "none" } },
     { id = "wheel", name = "Wheel only", tap = { lb = "weapon_wheel", rb = "none" }, hold = { lb = "none" } },
@@ -78,6 +82,20 @@ end
 for _, button in ipairs( ConSuite.Buttons ) do
     button.tap = cvar( "tap_" .. button.id, presetAction( ConSuite.Presets[1], "tap", button.id ), "Press action for " .. button.name )
     button.hold = cvar( "hold_" .. button.id, presetAction( ConSuite.Presets[1], "hold", button.id ), "Hold action for " .. button.name )
+end
+
+-- Saved buttons keep their old value when a default changes. Hold actions added since are filled in once, where the button
+-- has none.
+local ADDED = { left = 1, right = 1, down = 2 } -- [button id] = layout that gave it a hold action
+local LAYOUT = 2
+local layout = cvar( "layout", "0", "Button defaults this config has been updated to" )
+if layout:GetInt() < LAYOUT then
+    for _, button in ipairs( ConSuite.Buttons ) do
+        if ( ADDED[button.id] or 0 ) > layout:GetInt() and button.hold:GetString() == "none" then
+            button.hold:SetString( ConSuite.Presets[1].hold[button.id] )
+        end
+    end
+    layout:SetInt( LAYOUT )
 end
 
 function ConSuite.ApplyPreset( id )

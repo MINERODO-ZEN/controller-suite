@@ -48,16 +48,17 @@ local function closeMenu()
     if isOpen( g_SpawnMenu ) then ConSuite.Actions.spawnmenu_stock.run() return end
     if isOpen( g_ContextMenu ) then ConSuite.Actions.contextmenu.run() return end
 
-    -- Other menus: the window under the cursor, if it has a close button.
+    if ConSuite.CloseMwbList() then return end
+
+    -- Other menus: the window under the cursor, if it has a close button. Weapon menus may be windows without one.
     local panel = vgui.GetHoveredPanel()
     while IsValid( panel ) do
-        if panel.Close and IsValid( panel.btnClose ) then
-            if panel.btnClose:IsVisible() then panel:Close() end
-            return
-        end
+        if panel.Close and IsValid( panel.btnClose ) and panel.btnClose:IsVisible() then panel:Close() return end
         panel = panel:GetParent()
     end
+    ConSuite.CloseCustomization()
 end
+ConSuite.CloseMenu = closeMenu
 
 local function switchTab( direction )
     if not isOpen( g_SpawnMenu ) then return end
@@ -209,6 +210,11 @@ function ConSuite.UpdateCursor( state, inMenu )
 
     ignored = bit.band( ignored, state.buttons )
     local buttons = bit.band( state.buttons, bit.bnot( ignored ) )
+    if ConSuite.UpdateMwbMenu( state, buttons, bit.band( buttons, bit.bnot( previous ) ) ) then
+        releaseMouse()
+        previous = buttons
+        return
+    end
     updateSticks( state, dt )
     updateTouch( pad, buttons )
     updateButtons( buttons )

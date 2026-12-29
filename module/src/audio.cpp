@@ -14,6 +14,13 @@
 #include <thread>
 
 namespace audio {
+
+float Peak(const std::vector<float>& a) {
+    float peak = 0;
+    for (float x : a) peak = std::max(peak, std::fabs(x));
+    return peak;
+}
+
 namespace {
 
 constexpr float kPi = 3.14159265f;
@@ -63,12 +70,6 @@ void Grips(float gain, float pan, float& left, float& right) {
     right = gain * (1 - std::max(-pan, 0.0f) * (1 - kFar));
 }
 
-float Peak(const std::vector<float>& a) {
-    float peak = 0;
-    for (float x : a) peak = std::max(peak, std::fabs(x));
-    return peak;
-}
-
 void Normalize(std::vector<float>& a) {
     float peak = Peak(a);
     if (peak > 1e-4f) for (float& x : a) x /= peak;
@@ -86,6 +87,39 @@ void Biquad(std::vector<float>& a, float cutoff, bool highpass) {
         x = y;
     }
 }
+
+// Linear interpolation to 48 kHz.
+std::vector<float> Resample(const std::vector<float>& mono, uint32_t rate) {
+    if (mono.size() < 2) return {};
+    std::vector<float> out(size_t(double(mono.size() - 1) * kRate / rate));
+    for (size_t i = 0; i < out.size(); i++) {
+        double at = double(i) * rate / kRate;
+        size_t k = std::min(size_t(at), mono.size() - 2);
+        out[i] = mono[k] + (mono[k + 1] - mono[k]) * float(at - k);
+    }
+    return out;
+}
+
+// The part of the BASS API that decoding needs.
+struct Bass {
+    struct Info { DWORD freq, chans, flags, ctype, origres, plugin, sample; const char* filename; };
+    BOOL(WINAPI* Init)(int device, DWORD freq, DWORD flags, HWND window, const void* guid);
+    int(WINAPI* ErrorGetCode)();
+    DWORD(WINAPI* StreamCreateFile)(BOOL memory, const void* file, uint64_t offset, uint64_t length, DWORD flags);
+    BOOL(WINAPI* ChannelGetInfo)(DWORD handle, Info* info);
+    DWORD(WINAPI* ChannelGetData)(DWORD handle, void* buffer, DWORD length);
+    BOOL(WINAPI* StreamFree)(DWORD handle);
+    bool ok = false;
+
+    Bass() {
+        HMODULE dll = LoadLibraryA("bass.dll");
+        if (!dll) return;
+        auto get = [&](auto& f, const char* name) { return (f = reinterpret_cast<std::decay_t<decltype(f)>>(GetProcAddress(dll, name))) != nullptr; };
+        ok = get(Init, "BASS_Init") && get(ErrorGetCode, "BASS_ErrorGetCode") && get(StreamCreateFile, "BASS_StreamCreateFile") &&
+             get(ChannelGetInfo, "BASS_ChannelGetInfo") && get(ChannelGetData, "BASS_ChannelGetData") && get(StreamFree, "BASS_StreamFree");
+    }
+    DWORD Open(const uint8_t* data, size_t size) const { return StreamCreateFile(TRUE, data, 0, size, 0x100 | 0x200000); } // float, decode only
+};
 
 bool FindPad(IMMDeviceEnumerator* devices, Com<IMMDevice>& found) {
     Com<IMMDeviceCollection> list;
@@ -249,12 +283,40 @@ std::vector<float> DecodeWav(const uint8_t* d, size_t size) {
         }
         mono[i] = sum / channels;
     }
-    std::vector<float> out(size_t(double(count - 1) * kRate / rate));
-    for (size_t i = 0; i < out.size(); i++) {
-        double at = double(i) * rate / kRate;
-        size_t k = std::min(size_t(at), count - 2);
-        out[i] = mono[k] + (mono[k + 1] - mono[k]) * float(at - k);
+    return Resample(mono, rate);
+}
+
+std::vector<float> Decode(const uint8_t* d, size_t size) {
+    const size_t kMax = 10 * kRate;
+    std::vector<float> out = DecodeWav(d, size);
+    if (out.empty()) {
+        static const Bass bass;
+        if (!bass.ok) return {};
+        DWORD stream = bass.Open(d, size);
+        // Decoding needs any device. The game has opened one by now; if not, the silent device 0 does.
+        if (!stream && bass.ErrorGetCode() == 8) {
+            bass.Init(0, kRate, 0, nullptr, nullptr);
+            stream = bass.Open(d, size);
+        }
+        if (!stream) return {};
+        Bass::Info info = {};
+        std::vector<float> mono;
+        if (bass.ChannelGetInfo(stream, &info) && info.chans >= 1 && info.chans <= 8 && info.freq >= 4000 && info.freq <= 192000) {
+            std::vector<float> block(size_t(info.chans) * 4096);
+            while (mono.size() < size_t(info.freq) * 10) {
+                DWORD bytes = bass.ChannelGetData(stream, block.data(), DWORD(block.size() * sizeof(float)) | 0x40000000);
+                if (bytes == DWORD(-1) || !bytes) break;
+                for (size_t i = 0, n = bytes / sizeof(float); i + info.chans <= n; i += info.chans) {
+                    float sum = 0;
+                    for (DWORD c = 0; c < info.chans; c++) sum += block[i + c];
+                    mono.push_back(sum / info.chans);
+                }
+            }
+        }
+        bass.StreamFree(stream);
+        if (!mono.empty()) out = Resample(mono, info.freq);
     }
+    if (out.size() > kMax) out.resize(kMax);
     return out;
 }
 

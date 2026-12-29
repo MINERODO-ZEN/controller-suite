@@ -6,7 +6,7 @@ local SEND_INTERVAL = 0.025
 local SEND_LENGTH = 150      -- ms; the motors stop by themselves if updates stop, as in a paused game
 local FULL_SHARE = 0.4       -- share of an effect spent at full strength before it fades
 
--- low: heavy motor, high: light motor, 0..1. time: seconds.
+-- low: heavy motor, high: light motor, 0..1. time: seconds. sharp: ends without fading.
 ConSuite.Effects = {
     throw = { low = 0.06, high = 0.15, time = 0.05 },
     swing = { low = 0.06, high = 0.15, time = 0.07 },
@@ -25,17 +25,35 @@ ConSuite.Effects = {
     stun_hit = { low = 0.35, high = 0.85, time = 0.18 },
     gravity_gun = { low = 0.7, high = 0.6, time = 0.2 },
     gravity_pickup = { low = 0.4, high = 0.35, time = 0.15 },
+    gravity_fail = { low = 0.4, high = 0.3, time = 0.25 },
+    gravity_hold = { low = 0.08, high = 0.05, time = 0.12 },
+    handling = { low = 0, high = 0.45, time = 0.04, sharp = true },
     explosion = { low = 1, high = 0.7, time = 0.6 },
     ball_explosion = { low = 0.9, high = 0.65, time = 0.45 },
     ball_bounce = { low = 0.35, high = 0.5, time = 0.12 },
     ball_kill = { low = 0.6, high = 0.6, time = 0.3 },
+    engine = { low = 0.2, high = 0.1, time = 0.12 },
+    gun = { low = 0.3, high = 0.4, time = 0.08 },
+    cannon = { low = 1, high = 0.7, time = 0.6 },
+    charge = { low = 0.15, high = 0.3, time = 0.8 },
+    burst = { low = 0.5, high = 0.5, time = 0.2 },
+    step = { low = 0.3, high = 0.15, time = 0.1 },
+    step_heavy = { low = 0.6, high = 0.3, time = 0.18 },
+    hit = { low = 0.6, high = 0.5, time = 0.16 },
+    hit_heavy = { low = 1, high = 0.8, time = 0.35 },
+    wet = { low = 0.4, high = 0.3, time = 0.2 },
+    servo_heavy = { low = 0.15, high = 0.2, time = 0.25 },
+    tick = { low = 0, high = 0.2, time = 0.12 },
+    signal = { low = 0, high = 0.3, time = 0.12 },
+    pickup = { low = 0.1, high = 0.35, time = 0.09 },
+    flashlight = { low = 0.05, high = 0.3, time = 0.05 },
 }
 
 local playing = {}
 local nextSend, sending = 0, false
 
 function ConSuite.PlayEffect( name, scale, pos, trigger )
-    if not ConSuite.UsingPad or not name or ConSuite.cvars.feedback:GetInt() == 0 then return end
+    if not ConSuite.FeedbackWanted() or not name or ConSuite.cvars.feedback:GetInt() == 0 then return end
     -- Never both: rumble commands take the actuators away from the audio.
     if ConSuite.HapticsActive() then return ConSuite.PlayHaptic( name, scale, pos ) end
     local effect = ConSuite.Effects[name]
@@ -47,6 +65,25 @@ function ConSuite.PlayEffect( name, scale, pos, trigger )
     nextSend = 0
 end
 
+-- For events that use the sound that was played. level: 0..1. rumble: whether it is felt without audio haptics, too.
+function ConSuite.PlayPhysics( kind, path, level, pos, rumble )
+    if ConSuite.HapticsActive() then
+        ConSuite.PlaySoundHaptic( path, kind, level, 0, 0, pos )
+    elseif rumble then
+        ConSuite.PlayEffect( kind, level )
+    end
+end
+
+-- Called again and again while something goes on. key: tells the sources apart. kind: scraping and rolling without it.
+function ConSuite.HoldPhysics( key, path, level, pos, kind, rumble )
+    kind = kind or "scrape"
+    if ConSuite.HapticsActive() then
+        ConSuite.HoldSoundHaptic( key, path, kind, level, pos )
+    elseif rumble then
+        ConSuite.PlayEffect( kind, level )
+    end
+end
+
 local function mix()
     local low, high, now = 0, 0, RealTime()
     for i = #playing, 1, -1 do
@@ -54,8 +91,8 @@ local function mix()
         local progress = ( now - item.start ) / item.effect.time
         if progress >= 1 then
             table.remove( playing, i )
-        else
-            local level = item.scale * math.min( ( 1 - progress ) / ( 1 - FULL_SHARE ), 1 )
+        elseif progress >= 0 then
+            local level = item.scale * ( item.effect.sharp and 1 or math.min( ( 1 - progress ) / ( 1 - FULL_SHARE ), 1 ) )
             low = math.max( low, item.effect.low * level )
             high = math.max( high, item.effect.high * level )
         end
@@ -93,7 +130,7 @@ local WEAPONS = {
     weapon_slam = { fire = "throw", alt = "throw" },
     weapon_crowbar = { hit = "melee_hit", miss = "swing" },
     weapon_stunstick = { hit = "stun_hit", miss = "swing" },
-    weapon_physcannon = { shoot = "gravity_gun" },
+    weapon_physcannon = { shoot = "gravity_gun" }, -- grabbing: sh_explosions.lua
     weapon_bugbait = { shoot = "light", throw = "light" },
 }
 
@@ -164,6 +201,36 @@ local RELOADS = {
     weapon_crossbow = { ACT_VM_RELOAD = { { 0.51, "Weapon_Crossbow.BoltElectrify" } } },
 }
 
+-- With rumble, the clicks in those sounds: seconds after the start, strength.
+local PULSES = {
+    ["Weapon_Pistol.Reload"] = { { 0.17, 0.9 }, { 0.48, 1 }, { 0.82, 1 } },
+    ["Weapon_SMG1.Reload"] = { { 0.24, 0.4 }, { 0.79, 1 } },
+    ["Weapon_AR2.Reload_Rotate"] = { { 0.02, 1 }, { 0.27, 0.6 } },
+    ["Weapon_AR2.Reload_Push"] = { { 0.04, 1 } },
+    ["Weapon_357.OpenLoader"] = { { 0.3, 1 } },
+    ["Weapon_357.RemoveLoader"] = { { 0.2, 1 } },
+    ["Weapon_357.ReplaceLoader"] = { { 0, 1 }, { 0.46, 1 } },
+    ["Weapon_357.Spin"] = { { 0, 0.8 } },
+    ["Weapon_Shotgun.Reload"] = { { 0.05, 0.8 } },
+    ["Weapon_Shotgun.Special1"] = { { 0.14, 1 }, { 0.45, 0.7 } },
+    ["Weapon_Crossbow.BoltElectrify"] = { { 0, 0.6 } },
+}
+
+local function playReload( name )
+    if ConSuite.HapticsActive() then ConSuite.PlayEffect( name ) return end
+    if not ConSuite.FeedbackWanted() or ConSuite.cvars.feedback:GetInt() == 0 then return end
+    for _, pulse in ipairs( PULSES[name] ) do
+        table.insert( playing, { effect = ConSuite.Effects.handling, scale = pulse[2], start = RealTime() + pulse[1], reload = true } )
+    end
+end
+
+local function stopReload()
+    if consuite.AdjustClip then ConSuite.StopReloadHaptic() end
+    for i = #playing, 1, -1 do
+        if playing[i].reload then table.remove( playing, i ) end
+    end
+end
+
 local reload, reloadStep
 
 local function startReload( weapon, activity )
@@ -175,7 +242,7 @@ end
 
 local function updateReload( cycle )
     while reload and reload[reloadStep] and cycle >= reload[reloadStep][1] do
-        ConSuite.PlayEffect( reload[reloadStep][2] )
+        playReload( reload[reloadStep][2] )
         reloadStep = reloadStep + 1
     end
 end
@@ -194,7 +261,7 @@ local function watchWeapon()
     local weapon = ply:GetActiveWeapon()
     local effects = IsValid( weapon ) and ply:Alive() and WEAPONS[weapon:GetClass()]
     if last.weapon ~= weapon then
-        if reload and consuite.AdjustClip then ConSuite.StopReloadHaptic() end
+        if reload then stopReload() end
         reload = nil
     end
     if not effects then
